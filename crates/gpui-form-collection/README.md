@@ -7,7 +7,7 @@
 controls, letting application developers assign typed UI behavior directly to
 model fields. Use this crate alongside the [`gpui-form` facade][gpui-form].
 
-Requires Rust 1.100 or newer and GPUI Kit 0.11.0.
+Requires Rust 1.100 or newer and GPUI Kit 0.12.0.
 
 ## Overview
 

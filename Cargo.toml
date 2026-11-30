@@ -30,16 +30,16 @@ publish = true
 readme = "README.md"
 repository = "https://github.com/stayhydated/gpui-form"
 rust-version = "1.100"
-version = "0.10.0"
+version = "0.11.0"
 
 [workspace.dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 bon = "3.10.3"
-clap = "4.6.7"
-component-shape = "0.5.0"
-component-shape-codegen = "0.5.0"
-component-shape-gpui = "0.5.0"
-component-shape-mcp = "0.5.0"
+clap = "4.6.10"
+component-shape = "0.6.0"
+component-shape-codegen = "0.6.0"
+component-shape-gpui = "0.6.0"
+component-shape-mcp = "0.6.0"
 console_error_panic_hook = "0.1.7"
 crabtime = "1.1.4"
 darling = "0.24.1"
@@ -48,29 +48,29 @@ dioxus = { default-features = false, version = "0.7.10" }
 es-fluent = "=0.22.0"
 es-fluent-build = "=0.22.0"
 es-fluent-manager-embedded = "=0.22.0"
-gpui-es-fluent = "0.5.0"
-gpui-form = { path = "crates/gpui-form", version = "0.10.0" }
-gpui-form-codegen = { path = "crates/gpui-form-codegen", version = "0.10.0" }
-gpui-form-collection = { path = "crates/gpui-form-collection", version = "0.10.0" }
-gpui-form-collection-derive = { path = "crates/gpui-form-collection-derive", version = "0.10.0" }
-gpui-form-component = { path = "crates/gpui-form-component", version = "0.10.0" }
-gpui-form-component-derive = { path = "crates/gpui-form-component-derive", version = "0.10.0" }
-gpui-form-component-story = { path = "crates/gpui-form-component-story", version = "0.10.0" }
-gpui-form-core = { path = "crates/gpui-form-core", version = "0.10.0" }
-gpui-form-derive = { path = "crates/gpui-form-derive", version = "0.10.0" }
-gpui-form-mcp = { path = "crates/gpui-form-mcp", version = "0.10.0" }
-gpui-form-prototyping-core = { path = "crates/gpui-form-prototyping-core", version = "0.10.0" }
-gpui-form-runtime = { path = "crates/gpui-form-runtime", version = "0.10.0" }
-gpui-form-schema = { path = "crates/gpui-form-schema", version = "0.10.0" }
-gpui-kit = "0.11.0"
-gpui-storybook = "0.9.0"
+gpui-es-fluent = "0.6.0"
+gpui-form = { path = "crates/gpui-form", version = "0.11.0" }
+gpui-form-codegen = { path = "crates/gpui-form-codegen", version = "0.11.0" }
+gpui-form-collection = { path = "crates/gpui-form-collection", version = "0.11.0" }
+gpui-form-collection-derive = { path = "crates/gpui-form-collection-derive", version = "0.11.0" }
+gpui-form-component = { path = "crates/gpui-form-component", version = "0.11.0" }
+gpui-form-component-derive = { path = "crates/gpui-form-component-derive", version = "0.11.0" }
+gpui-form-component-story = { path = "crates/gpui-form-component-story", version = "0.11.0" }
+gpui-form-core = { path = "crates/gpui-form-core", version = "0.11.0" }
+gpui-form-derive = { path = "crates/gpui-form-derive", version = "0.11.0" }
+gpui-form-mcp = { path = "crates/gpui-form-mcp", version = "0.11.0" }
+gpui-form-prototyping-core = { path = "crates/gpui-form-prototyping-core", version = "0.11.0" }
+gpui-form-runtime = { path = "crates/gpui-form-runtime", version = "0.11.0" }
+gpui-form-schema = { path = "crates/gpui-form-schema", version = "0.11.0" }
+gpui-kit = "0.12.0"
+gpui-storybook = "0.10.0"
 heck = "0.5.0"
 icu_calendar = "2.4.0"
 icu_datetime = "2.4.0"
 icu_locale_core = "2.4.0"
 insta = "1.49.0"
 inventory = "0.3.25"
-iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.1.1" }
+iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.2.0" }
 itertools = "0.15.0"
 jiff = "1.0.3"
 koruma = "0.14.0"
@@ -81,15 +81,15 @@ prettyplease = "0.3.0"
 proc-macro-crate = "3.5.0"
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
-rmcp = "3.11.0"
+rmcp = "3.12.0"
 rust_decimal = "1.43.0"
 serde = "1.0.229"
 serde_json = "1.0.154"
-stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "c6c6f2298fab7681ee4200343d881fdbd614259a" }
-stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "c6c6f2298fab7681ee4200343d881fdbd614259a" }
-stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "c6c6f2298fab7681ee4200343d881fdbd614259a" }
+stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "725f956bc796433e9cecf6a58494a4f8702e7efa" }
+stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "725f956bc796433e9cecf6a58494a4f8702e7efa" }
+stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "725f956bc796433e9cecf6a58494a4f8702e7efa" }
 strum = "0.28.0"
-syn = "3.0.9"
+syn = "3.0.10"
 syn-cfg-attr = "0.4.0"
 thiserror = "2.0.21"
 tokio = "1.54.1"

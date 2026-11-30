@@ -8,7 +8,7 @@ for reusable shapes and lower-level integrations. Applications normally access
 them through the [`gpui-form` facade][gpui-form] with `runtime` enabled,
 using `gpui_form::runtime::shape`.
 
-Requires Rust 1.100 or newer and GPUI Kit 0.11.0.
+Requires Rust 1.100 or newer and GPUI Kit 0.12.0.
 
 ## Overview
 
