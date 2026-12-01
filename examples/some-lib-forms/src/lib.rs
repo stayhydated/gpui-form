@@ -101,6 +101,34 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn model_preview_opens_and_closes_in_the_generated_form(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::{
+            component::Root,
+            test::TestWindowExt as _,
+        };
+        use gpui_storybook::Story as _;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            i18n::apply_locale(Languages::En, cx).unwrap();
+        });
+        let (_, visual) = cx.add_window_view(|window, cx| {
+            Root::new(forms::item::ItemForm::new_view(window, cx), window, cx)
+        });
+        for open in [false, true, false] {
+            visual.run_until_parked();
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                assert_eq!(
+                    window.try_find("item-form-model-preview-content").is_some(),
+                    open
+                );
+                window.click("item-form-model-preview", cx);
+            });
+        }
+    }
+
+    #[gpui_kit::test]
     async fn startup_applies_preferences_before_the_first_window(
         cx: &mut gpui_kit::TestAppContext,
     ) {

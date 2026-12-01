@@ -24,6 +24,7 @@ pub fn init(_cx: &mut App) {}
 #[derive(gpui_storybook::StoryControls)]
 pub struct ItemForm {
     current_data: ItemFormValueHolder,
+    preview_open: bool,
     fields: ItemFormFields,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -81,6 +82,7 @@ impl ItemForm {
         });
         Self {
             current_data,
+            preview_open: false,
             fields: ItemFormFields { index },
             focus_handle: cx.focus_handle(),
             _subscriptions,
@@ -251,12 +253,45 @@ impl Render for ItemForm {
                     ),
             )
             .child(Separator::horizontal())
-            .child(format!("value_holder: {:?}", self.current_data))
             .child(
-                format!(
-                    "try_into_original: {:?}", self.current_data.clone()
-                    .try_into_original()
-                ),
+                gpui_kit::component::button::Button::new(
+                        concat!("item-form", "-model-preview"),
+                    )
+                    .label(
+                        gpui_es_fluent::localize_message(
+                            cx,
+                            &if self.preview_open {
+                                FormAction::HideModelPreview
+                            } else {
+                                FormAction::ShowModelPreview
+                            },
+                        ),
+                    )
+                    .on_click(
+                        cx
+                            .listener(|this, _, _, cx| {
+                                this.preview_open = !this.preview_open;
+                                cx.notify();
+                            }),
+                    ),
+            )
+            .when(
+                self.preview_open,
+                |form| {
+                    form
+                        .child(
+                            v_flex()
+                                .id(concat!("item-form", "-model-preview-content"))
+                                .test_support()
+                                .child(format!("value_holder: {:?}", self.current_data))
+                                .child(
+                                    format!(
+                                        "try_into_original: {:?}", self.current_data.clone()
+                                        .try_into_original()
+                                    ),
+                                ),
+                        )
+                },
             )
     }
 }
