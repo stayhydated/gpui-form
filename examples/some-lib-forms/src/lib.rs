@@ -102,10 +102,7 @@ mod tests {
 
     #[gpui_kit::test]
     fn model_preview_opens_and_closes_in_the_generated_form(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::{
-            component::Root,
-            test::TestWindowExt as _,
-        };
+        use gpui_kit::{component::Root, test::TestWindowExt as _};
         use gpui_storybook::Story as _;
 
         cx.update(|cx| {
