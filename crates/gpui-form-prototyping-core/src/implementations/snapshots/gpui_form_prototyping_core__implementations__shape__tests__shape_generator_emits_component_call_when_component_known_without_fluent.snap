@@ -4,23 +4,25 @@ expression: pretty_tokens(tokens)
 ---
 fn __snapshot() {
     __snapshot
-        .child(
+        .child({
+            let __gpui_form_field_label = "Tags";
             field()
-                .label("Tags")
-                .description_fn({
+                .map(|this| {
+                    let label = &__gpui_form_field_label;
                     let description = "Tags";
-                    move |_, _| {
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(div().child(description.clone()))
+                    if description.trim().is_empty()
+                        || description.trim() == label.trim()
+                    {
+                        this
+                    } else {
+                        this.description(description)
                     }
                 })
+                .label(__gpui_form_field_label)
                 .child(
                     <<crate::shapes::TagsInputShape as gpui_form::runtime::shape::GpuiComponentShape>::RenderComponent as gpui_form::runtime::shape::GpuiComponentRender<
                         <crate::shapes::TagsInputShape as gpui_form::runtime::shape::GpuiComponentShape>::State,
                     >>::new(&self.fields.tags),
-                ),
-        );
+                )
+        });
 }

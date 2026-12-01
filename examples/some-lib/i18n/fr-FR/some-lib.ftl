@@ -130,6 +130,8 @@ enum_country-UnitedStates = États-Unis
 
 ## FormAction
 
+form_action-HideModelPreview = Masquer l’aperçu du modèle
+form_action-ShowModelPreview = Afficher l’aperçu du modèle
 form_action-Reset = Réinitialiser
 form_action-Submit = Envoyer
 

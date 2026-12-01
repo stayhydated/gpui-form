@@ -113,6 +113,8 @@ enum_country-UnitedStates = 美国
 
 ## FormAction
 
+form_action-HideModelPreview = 隐藏模型预览
+form_action-ShowModelPreview = 显示模型预览
 form_action-Reset = 重置
 form_action-Submit = 提交
 

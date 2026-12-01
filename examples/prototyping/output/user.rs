@@ -24,6 +24,7 @@ pub fn init(_cx: &mut App) {}
 #[derive(gpui_storybook::StoryControls)]
 pub struct UserForm {
     current_data: UserFormValueHolder,
+    preview_open: bool,
     fields: UserFormFields,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -627,6 +628,7 @@ impl UserForm {
         });
         Self {
             current_data,
+            preview_open: false,
             fields: UserFormFields {
                 username,
                 email,
@@ -1533,12 +1535,45 @@ impl Render for UserForm {
                     ),
             )
             .child(Separator::horizontal())
-            .child(format!("value_holder: {:?}", self.current_data))
             .child(
-                format!(
-                    "into_original: incomplete; present_fields: {:?}", self.current_data
-                    .present_fields()
-                ),
+                gpui_kit::component::button::Button::new(
+                        concat!("user-form", "-model-preview"),
+                    )
+                    .label(
+                        gpui_es_fluent::localize_message(
+                            cx,
+                            &if self.preview_open {
+                                FormAction::HideModelPreview
+                            } else {
+                                FormAction::ShowModelPreview
+                            },
+                        ),
+                    )
+                    .on_click(
+                        cx
+                            .listener(|this, _, _, cx| {
+                                this.preview_open = !this.preview_open;
+                                cx.notify();
+                            }),
+                    ),
+            )
+            .when(
+                self.preview_open,
+                |form| {
+                    form
+                        .child(
+                            v_flex()
+                                .id(concat!("user-form", "-model-preview-content"))
+                                .test_support()
+                                .child(format!("value_holder: {:?}", self.current_data))
+                                .child(
+                                    format!(
+                                        "into_original: incomplete; present_fields: {:?}", self
+                                        .current_data.present_fields()
+                                    ),
+                                ),
+                        )
+                },
             )
     }
 }

@@ -56,7 +56,8 @@ pub struct FormParts {
     pub current_data_init: ConditionalFragment,
     /// `fields: FormFields { #field_initializers }` initializer block.
     pub fields_init: ConditionalFragment,
-    /// Debug rows for value-holder and into-original status; empty for empty forms.
+    /// Debug rows for the holder and reconstructed model. Splice these inside
+    /// a visibility guard to defer formatting and reconstruction until expanded.
     pub debug_child: ConditionalFragment,
     /// `replace_current_data(...)` helper method; empty for empty forms.
     pub replace_current_data_fn: ConditionalFragment,

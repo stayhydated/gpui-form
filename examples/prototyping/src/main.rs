@@ -175,6 +175,32 @@ impl FormLayout for StorybookLayout {
             }
         };
 
+        let (preview_field, preview_init, model_preview) = if *is_empty {
+            (quote! {}, quote! {}, quote! {})
+        } else {
+            (
+                quote! { preview_open: bool, },
+                quote! { preview_open: false, },
+                quote! {
+                    .child(
+                        gpui_kit::component::button::Button::new(concat!(#form_id_literal, "-model-preview"))
+                            .label(gpui_es_fluent::localize_message(cx, &if self.preview_open {
+                                FormAction::HideModelPreview
+                            } else {
+                                FormAction::ShowModelPreview
+                            }))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.preview_open = !this.preview_open;
+                                cx.notify();
+                            }))
+                    )
+                    .when(self.preview_open, |form| form.child(
+                        v_flex().id(concat!(#form_id_literal, "-model-preview-content")).test_support()
+                            #debug_child
+                    ))
+                },
+            )
+        };
         let disableable_import = if *is_empty {
             quote! {}
         } else {
@@ -229,6 +255,7 @@ impl FormLayout for StorybookLayout {
             #[derive(gpui_storybook::StoryControls)]
             pub struct #form_ident {
                 #current_data_field
+                #preview_field
                 #form_fields_struct_field
                 focus_handle: FocusHandle,
                 #subscriptions_field
@@ -264,6 +291,7 @@ impl FormLayout for StorybookLayout {
 
                     Self {
                         #current_data_init
+                        #preview_init
                         #fields_init
                         focus_handle: cx.focus_handle(),
                         #subscriptions_init
@@ -290,7 +318,7 @@ impl FormLayout for StorybookLayout {
                                 #action_buttons_child
                         )
                         .child(Separator::horizontal())
-                        #debug_child
+                        #model_preview
                 }
             }
         })

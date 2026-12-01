@@ -113,6 +113,8 @@ enum_country-UnitedStates = United States
 
 ## FormAction
 
+form_action-HideModelPreview = Hide model preview
+form_action-ShowModelPreview = Show model preview
 form_action-Reset = Reset
 form_action-Submit = Submit
 
