@@ -714,6 +714,25 @@ fn editor_options_expire_idle_sessions_before_next_operation() {
 }
 
 #[test]
+fn close_all_excludes_sessions_that_expired_after_open() {
+    let mut server = test_server();
+    form::<PlainRequest>(&mut server)
+        .editor_with_options(
+            McpFormEditorOptions::default().with_session_idle_timeout(Duration::ZERO),
+        )
+        .expect("editor tools should register");
+    let tools = editor_tool_names(PlainRequest::descriptor());
+    let opened = server.call_tool(&tools.open, Some(json!({})));
+    assert_eq!(opened.is_error, Some(false));
+
+    let closed = server.call_tool(&tools.close_all, Some(json!({})));
+    assert_eq!(closed.is_error, Some(false));
+    let summary = closed.structured_content.expect("close summary");
+    assert_eq!(summary["closed_count"], 0);
+    assert_eq!(summary["session_ids"], json!([]));
+}
+
+#[test]
 fn editor_bulk_patch_rejects_invalid_values_without_partial_mutation() {
     let mut server = test_server();
     form::<PlainRequest>(&mut server)

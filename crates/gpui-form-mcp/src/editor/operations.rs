@@ -267,7 +267,11 @@ pub(crate) fn close_submitted_edit_session_on_success<Holder>(
     let Ok(mut sessions) = sessions.lock() else {
         return;
     };
-    if matches!(sessions.get(&input.session_id), Ok(session) if session.revision == submitted_revision)
+    // Completing a submit is not a client access to a newer draft.
+    if sessions
+        .sessions
+        .get(&input.session_id)
+        .is_some_and(|session| session.revision == submitted_revision)
     {
         let _ = sessions.close(&input.session_id);
     }
@@ -731,4 +735,35 @@ pub(crate) fn required_missing_fields(
         .filter(|field| field.required() && !present_fields.contains(field.name()))
         .map(|field| field.name())
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[test]
+    fn completing_an_older_submit_does_not_refresh_the_newer_draft() {
+        let mut store = EditSessions::default();
+        let session_id = store.open((), BTreeSet::new(), Map::new()).session_id;
+        let draft = store.get_mut(&session_id).unwrap();
+        draft.revision = 1;
+        let last_edit = Instant::now() - Duration::from_secs(1);
+        draft.last_accessed_at = last_edit;
+        let sessions = Arc::new(Mutex::new(store));
+        let input = McpFormEditSubmitInput {
+            session_id,
+            close_on_success: true,
+            expected_revision: None,
+        };
+        let result = component_shape_mcp::tool_structured_result(serde_json::json!({}));
+
+        close_submitted_edit_session_on_success(&input, &sessions, 0, &result);
+
+        let store = sessions.lock().unwrap();
+        assert_eq!(
+            store.sessions[&input.session_id].last_accessed_at,
+            last_edit
+        );
+    }
 }
