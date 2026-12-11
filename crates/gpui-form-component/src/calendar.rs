@@ -172,7 +172,7 @@ impl CalendarState {
     }
 
     fn visible_offsets(&self, requested: usize) -> impl Iterator<Item = usize> + '_ {
-        (0..requested).take_while(|&offset| {
+        (0..requested.max(1)).take_while(|&offset| {
             self.offset_year_month(offset).0 <= i32::from(CivilDate::MAX.year())
         })
     }
@@ -244,7 +244,7 @@ impl Calendar {
         }
     }
 
-    /// Set number of months to show, default is 1.
+    /// Set the number of months to show. The minimum and default are one.
     pub fn number_of_months(mut self, number_of_months: usize) -> Self {
         self.number_of_months = number_of_months;
         self
@@ -945,6 +945,7 @@ mod tests {
                 state.update(cx, |state, cx| state.set_date(selection, window, cx));
                 let state = state.read(cx);
                 assert_eq!(state.date, selection);
+                assert_eq!(state.visible_offsets(0).collect::<Vec<_>>(), [0]);
                 assert_eq!(state.visible_offsets(2).collect::<Vec<_>>(), offsets);
             });
             visual.update(|window, cx| window.draw(cx).clear(cx));

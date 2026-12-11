@@ -296,7 +296,7 @@ impl DatePicker {
         self
     }
 
-    /// Set the number of months to show, default is `2`.
+    /// Set the number of months to show. Defaults to two and treats zero as one.
     pub fn number_of_months(mut self, number_of_months: usize) -> Self {
         self.number_of_months = number_of_months;
         self
@@ -337,7 +337,7 @@ impl DateRangePicker {
         self
     }
 
-    /// Set the number of months to show, default is `2`.
+    /// Set the number of months to show. Defaults to two and treats zero as one.
     pub fn number_of_months(mut self, number_of_months: usize) -> Self {
         self.number_of_months = number_of_months;
         self
@@ -352,6 +352,12 @@ impl DateRangePicker {
 
 impl RenderOnce for DatePicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.disabled && self.state.read(cx).open {
+            self.state.update(cx, |state, cx| {
+                state.open = false;
+                cx.notify();
+            });
+        }
         let is_focused = self.focus_handle(cx).contains_focused(window, cx);
         let state = self.state.read(cx);
         let show_clean = self.cleanable && state.date.is_some();
@@ -480,6 +486,12 @@ impl RenderOnce for DatePicker {
 
 impl RenderOnce for DateRangePicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.disabled && self.state.read(cx).open {
+            self.state.update(cx, |state, cx| {
+                state.open = false;
+                cx.notify();
+            });
+        }
         let is_focused = self.focus_handle(cx).contains_focused(window, cx);
         let state = self.state.read(cx);
         let show_clean = self.cleanable && (state.start_date.is_some() || state.end_date.is_some());

@@ -116,3 +116,47 @@ fn calendar_events_keep_jiff_dates_and_partial_ranges(cx: &mut gpui_kit::TestApp
         assert_eq!(range.read(cx).range(), (Some(start), Some(end)));
     });
 }
+
+#[gpui_kit::test]
+fn disabling_open_pickers_dismisses_calendars_without_clearing_dates(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::{
+        AppContext as _, Empty, RenderOnce as _, VisualTestContext, component::Disableable as _,
+    };
+
+    use super::{DatePicker, DatePickerState, DateRangePicker, DateRangePickerState};
+
+    cx.update(gpui_kit::component::init);
+    let window = cx.add_window(|_, _| Empty);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        let start = date(2024, 2, 29);
+        let end = date(2024, 3, 1);
+        let single = cx.new(|cx| DatePickerState::new(window, cx));
+        let range = cx.new(|cx| DateRangePickerState::new(window, cx));
+        single.update(cx, |state, cx| {
+            state.set_date(start, window, cx);
+            state.open = true;
+        });
+        range.update(cx, |state, cx| {
+            state.set_range(start, end, window, cx);
+            state.open = true;
+        });
+
+        for (disabled, expected_open) in [(false, true), (true, false), (false, false)] {
+            let _ = DatePicker::new(&single)
+                .placeholder("Date")
+                .disabled(disabled)
+                .render(window, cx);
+            let _ = DateRangePicker::new(&range)
+                .placeholder("Range")
+                .disabled(disabled)
+                .render(window, cx);
+            assert_eq!(single.read(cx).date(), Some(start));
+            assert_eq!(range.read(cx).range(), (Some(start), Some(end)));
+            assert_eq!(single.read(cx).open, expected_open);
+            assert_eq!(range.read(cx).open, expected_open);
+        }
+    });
+}
