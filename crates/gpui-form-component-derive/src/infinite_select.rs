@@ -433,6 +433,28 @@ pub fn from(input: TokenStream) -> TokenStream {
         },
     );
 
+    let child_values_at_depth_arms = map_variant_arms(
+        &variants,
+        |variant| {
+            let pattern = variant.ignore_pattern();
+            quote! { #pattern => vec![], }
+        },
+        |variant, inner_type| {
+            let pattern = variant.binding_pattern();
+            let constructor = variant.constructor(quote! { child });
+            quote! {
+                #pattern => {
+                    let children = if depth == 0 {
+                        <#inner_type as #runtime_crate::infinite_select::InfiniteSelectValue>::variants()
+                    } else {
+                        inner.child_values_at_depth(depth - 1)
+                    };
+                    children.into_iter().map(|child| #constructor).collect()
+                }
+            }
+        },
+    );
+
     let inner_child_variant_label_arms = map_variant_arms(
         &variants,
         |variant| {
@@ -441,7 +463,7 @@ pub fn from(input: TokenStream) -> TokenStream {
         },
         |variant, _| {
             let pattern = variant.binding_pattern();
-            quote! { #pattern => inner.child_variant_labels(cx), }
+            quote! { #pattern => inner.child_variant_labels_at_depth(depth - 1, cx), }
         },
     );
 
@@ -841,6 +863,23 @@ pub fn from(input: TokenStream) -> TokenStream {
                 &self,
                 cx: &impl std::borrow::Borrow<gpui_kit::App>,
             ) -> Vec<gpui_kit::SharedString> {
+                self.child_variant_labels_at_depth(1, cx)
+            }
+
+            fn child_values_at_depth(&self, depth: usize) -> Vec<Self> {
+                match self {
+                    #(#child_values_at_depth_arms)*
+                }
+            }
+
+            fn child_variant_labels_at_depth(
+                &self,
+                depth: usize,
+                cx: &impl std::borrow::Borrow<gpui_kit::App>,
+            ) -> Vec<gpui_kit::SharedString> {
+                if depth == 0 {
+                    return self.child_variant_labels(cx);
+                }
                 match self {
                     #(#inner_child_variant_label_arms)*
                 }

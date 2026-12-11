@@ -414,7 +414,7 @@ pub fn build_from_path<T: InfiniteSelectValue>(
         let index = path
             .get(depth)
             .expect("path length guarantees a selection at each iterated depth");
-        let values = child_values_for_level(&current_value, depth - 1);
+        let values = current_value.child_values_at_depth(depth - 1);
 
         if values.is_empty() {
             return Err(InfiniteSelectPathError::missing_selection_options(
@@ -468,7 +468,7 @@ pub fn build_from_key_path<T: InfiniteSelectValue>(
         let key = path
             .get(depth)
             .expect("path length guarantees a selection at each iterated depth");
-        let values = child_values_for_level(&current_value, depth - 1);
+        let values = current_value.child_values_at_depth(depth - 1);
 
         if values.is_empty() {
             return Err(InfiniteSelectPathError::missing_selection_options(
@@ -499,22 +499,4 @@ pub fn build_from_key_path<T: InfiniteSelectValue>(
     }
 
     Ok(current_value)
-}
-
-fn child_values_for_level<T: InfiniteSelectValue>(current_value: &T, level: usize) -> Vec<T> {
-    let option_count = if level == 0 {
-        current_value.child_variant_keys().len()
-    } else {
-        current_value.inner_child_variant_keys().len()
-    };
-
-    (0..option_count)
-        .filter_map(|index| {
-            if level == 0 {
-                current_value.set_child_by_index(index)
-            } else {
-                current_value.inner_set_child_by_index(index)
-            }
-        })
-        .collect()
 }
