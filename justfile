@@ -9,7 +9,7 @@ fmt:
     taplo fmt
     rumdl fmt .
 
-# Use actionlint 1.7.12 locally, matching the CI image.
+# Requires cargo-sort-derives, taplo, rumdl, typos, actionlint and shellcheck (versions in .github/workflows/ci.yml).
 quality:
     cargo fmt --all --check
     rustfmt --check --edition 2024 .github/feature-smoke.rs
@@ -26,8 +26,13 @@ clippy:
 check:
     cargo check --workspace --all-features --locked --exclude some-lib-forms
 
+# Run the full suite. Linux dependencies are listed in .github/actions/install-linux-deps/action.yml.
 test:
     cargo test --workspace --all-features --locked
+
+# Test core and MCP, including numeric and session properties, without building GPUI.
+test-headless:
+    cargo test -p gpui-form-core -p gpui-form-mcp --all-features --locked
 
 cov:
     cargo llvm-cov --workspace --all-features --all-targets \
