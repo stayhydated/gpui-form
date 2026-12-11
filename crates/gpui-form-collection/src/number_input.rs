@@ -1,8 +1,11 @@
-use std::str::FromStr;
+use std::{any::TypeId, str::FromStr};
 
 use component_shape::ValueChange;
 use component_shape_gpui::{GpuiComponentValueBinding, component_shape};
-use gpui_kit::component::input::{InputEvent, InputState, NumberInput as GpuiNumberInput};
+use gpui_kit::component::input::{
+    InputEvent, InputState, NumberInput as GpuiNumberInput,
+    NumberInputEvent as GpuiNumberInputEvent, StepAction,
+};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, EventEmitter, IntoElement, RenderOnce, Subscription,
     Window,
@@ -25,10 +28,23 @@ where
     }
 }
 
+fn step_u64(text: &str, step: StepAction) -> Option<u64> {
+    let current = if text.is_empty() {
+        0
+    } else {
+        text.parse::<u64>().ok()?
+    };
+    match step {
+        StepAction::Increment => current.checked_add(1),
+        StepAction::Decrement => current.checked_sub(1),
+    }
+}
+
 #[derive(Debug)]
 pub struct NumberInputState {
     input: Entity<InputState>,
     _subscription: Subscription,
+    _integer_step: Option<Subscription>,
 }
 
 impl NumberInputState {
@@ -36,12 +52,31 @@ impl NumberInputState {
     where
         T: FromStr + ToString + 'static,
     {
+        // GPUI's default stepper rounds through f64, which can skip integers
+        // above 2^53. Opt into caller-controlled stepping only for u64.
+        let exact_steps = TypeId::of::<T>() == TypeId::of::<u64>();
         let input = cx.new(|cx| {
-            InputState::new(window, cx).validate(|value, _| crate::input::accepts_edit::<T>(value))
+            let mut input = InputState::new(window, cx)
+                .validate(|value, _| crate::input::accepts_edit::<T>(value));
+            if exact_steps {
+                input.set_step(None, window, cx);
+            }
+            input
+        });
+        let integer_step = exact_steps.then(|| {
+            cx.subscribe_in(
+                &input,
+                window,
+                |_, input, GpuiNumberInputEvent::Step(step), window, cx| {
+                    if let Some(next) = step_u64(&input.read(cx).value(), *step) {
+                        input.update(cx, |state, cx| {
+                            state.replace_all(next.to_string(), window, cx);
+                        });
+                    }
+                },
+            )
         });
 
-        // GPUI applies valid steps through InputEvent::Change. Retrying a rejected
-        // step here would report a change even when the field cannot accept it.
         let subscription = cx.subscribe_in(&input, window, |_, input, event, _, cx| {
             if let InputEvent::Change = event {
                 cx.emit(NumberInputEvent::Change(input.read(cx).value().to_string()));
@@ -51,6 +86,7 @@ impl NumberInputState {
         Self {
             input,
             _subscription: subscription,
+            _integer_step: integer_step,
         }
     }
 }
@@ -181,9 +217,13 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
-    fn number_steps_only_report_changes_inside_the_field_range(cx: &mut gpui_kit::TestAppContext) {
+    fn check_number_steps<T: FromStr + ToString + 'static>(
+        cx: &mut gpui_kit::TestAppContext,
+        cases: &[(&str, &str, Option<&str>)],
+    ) {
         use gpui_kit::{Render, VisualTestContext};
+
+        use component_shape_gpui::GpuiComponentShape as _;
 
         struct View(Entity<NumberInputState>);
         impl Render for View {
@@ -194,12 +234,12 @@ mod tests {
 
         cx.update(gpui_kit::component::init);
         let window =
-            cx.add_window(|window, cx| View(cx.new(|cx| NumberInputState::new::<u8>(window, cx))));
+            cx.add_window(|window, cx| View(cx.new(|cx| NumberInput::<T>::new(window, cx))));
         let state = window.update(cx, |view, _, _| view.0.clone()).unwrap();
         let input = state.read_with(cx, |state, _| state.input.clone());
         let mut events = cx.events(&state);
         let mut visual = VisualTestContext::from_window(window.into(), cx);
-        for (value, key) in [("255", "up"), ("0", "down")] {
+        for &(value, key, expected) in cases {
             visual.update(|window, cx| {
                 input.update(cx, |state, cx| {
                     state.set_value(value, window, cx);
@@ -208,17 +248,46 @@ mod tests {
                 window.draw(cx).clear(cx);
             });
             visual.simulate_keystrokes(key);
-            input.read_with(&visual.cx, |state, _| {
-                assert_eq!(state.value().as_ref(), value)
-            });
-            assert!(events.try_recv().is_err(), "rejected step from {value}");
-        }
-        for (key, expected) in [("up", "1"), ("down", "0")] {
-            visual.simulate_keystrokes(key);
-            let NumberInputEvent::Change(value) = events.try_recv().unwrap();
-            assert_eq!(value, expected);
+            let actual = input.read_with(&visual.cx, |state, _| state.value().to_string());
+            let change = events
+                .try_recv()
+                .ok()
+                .map(|NumberInputEvent::Change(value)| value);
+            assert_eq!(actual, expected.unwrap_or(value), "{value} {key}");
+            assert_eq!(change.as_deref(), expected, "{value} {key}");
             assert!(events.try_recv().is_err());
         }
+    }
+
+    #[gpui_kit::test]
+    fn number_steps_only_report_changes_inside_the_field_range(cx: &mut gpui_kit::TestAppContext) {
+        check_number_steps::<u8>(
+            cx,
+            &[
+                ("255", "up", None),
+                ("0", "down", None),
+                ("0", "up", Some("1")),
+                ("1", "down", Some("0")),
+            ],
+        );
+    }
+
+    #[gpui_kit::test]
+    fn u64_number_steps_preserve_integer_precision(cx: &mut gpui_kit::TestAppContext) {
+        check_number_steps::<u64>(
+            cx,
+            &[
+                ("9007199254740991", "up", Some("9007199254740992")),
+                ("9007199254740992", "up", Some("9007199254740993")),
+                ("9007199254740993", "down", Some("9007199254740992")),
+                ("9007199254740994", "up", Some("9007199254740995")),
+                ("18446744073709551614", "up", Some("18446744073709551615")),
+                ("18446744073709551615", "up", None),
+                ("18446744073709551615", "down", Some("18446744073709551614")),
+                ("0", "down", None),
+                ("", "up", Some("1")),
+            ],
+        );
     }
 
     #[test]
