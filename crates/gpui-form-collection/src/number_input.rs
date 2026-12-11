@@ -2,10 +2,7 @@ use std::str::FromStr;
 
 use component_shape::ValueChange;
 use component_shape_gpui::{GpuiComponentValueBinding, component_shape};
-use gpui_kit::component::input::{
-    InputEvent, InputState, NumberInput as GpuiNumberInput,
-    NumberInputEvent as GpuiNumberInputEvent, StepAction,
-};
+use gpui_kit::component::input::{InputEvent, InputState, NumberInput as GpuiNumberInput};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, EventEmitter, IntoElement, RenderOnce, Subscription,
     Window,
@@ -31,7 +28,7 @@ where
 #[derive(Debug)]
 pub struct NumberInputState {
     input: Entity<InputState>,
-    _subscriptions: Vec<Subscription>,
+    _subscription: Subscription,
 }
 
 impl NumberInputState {
@@ -42,46 +39,17 @@ impl NumberInputState {
         let input = cx
             .new(|cx| InputState::new(window, cx).validate(|value, _| value.parse::<T>().is_ok()));
 
-        let mut subscriptions = Vec::new();
-
-        subscriptions.push(cx.subscribe_in(&input, window, {
-            let input = input.clone();
-            move |_this, _, event, _window, cx| {
-                if let InputEvent::Change = event {
-                    cx.emit(NumberInputEvent::Change(input.read(cx).value().to_string()));
-                }
+        // GPUI applies valid steps through InputEvent::Change. Retrying a rejected
+        // step here would report a change even when the field cannot accept it.
+        let subscription = cx.subscribe_in(&input, window, |_, input, event, _, cx| {
+            if let InputEvent::Change = event {
+                cx.emit(NumberInputEvent::Change(input.read(cx).value().to_string()));
             }
-        }));
-
-        subscriptions.push(cx.subscribe_in(&input, window, {
-            let input = input.clone();
-            move |_this, _, event, window, cx| {
-                let value = match event {
-                    GpuiNumberInputEvent::Step(step) => match step {
-                        StepAction::Decrement => {
-                            let value = input.read(cx).value().parse::<f64>().unwrap_or(0.0) - 1.;
-                            Some(value.to_string())
-                        },
-                        StepAction::Increment => {
-                            let value = input.read(cx).value().parse::<f64>().unwrap_or(0.0) + 1.;
-                            Some(value.to_string())
-                        },
-                    },
-                };
-
-                if let Some(value) = value {
-                    input.update(cx, |state, cx| {
-                        state.set_value(value.as_str(), window, cx);
-                    });
-
-                    cx.emit(NumberInputEvent::Change(input.read(cx).value().to_string()));
-                }
-            }
-        }));
+        });
 
         Self {
             input,
-            _subscriptions: subscriptions,
+            _subscription: subscription,
         }
     }
 }
@@ -158,6 +126,46 @@ impl_form_component_shape!(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui_kit::test]
+    fn number_steps_only_report_changes_inside_the_field_range(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::{Render, VisualTestContext};
+
+        struct View(Entity<NumberInputState>);
+        impl Render for View {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                NumberInputField::new(&self.0)
+            }
+        }
+
+        cx.update(gpui_kit::component::init);
+        let window =
+            cx.add_window(|window, cx| View(cx.new(|cx| NumberInputState::new::<u8>(window, cx))));
+        let state = window.update(cx, |view, _, _| view.0.clone()).unwrap();
+        let input = state.read_with(cx, |state, _| state.input.clone());
+        let mut events = cx.events(&state);
+        let mut visual = VisualTestContext::from_window(window.into(), cx);
+        for (value, key) in [("255", "up"), ("0", "down")] {
+            visual.update(|window, cx| {
+                input.update(cx, |state, cx| {
+                    state.set_value(value, window, cx);
+                    state.focus(window, cx);
+                });
+                window.draw(cx).clear(cx);
+            });
+            visual.simulate_keystrokes(key);
+            input.read_with(&visual.cx, |state, _| {
+                assert_eq!(state.value().as_ref(), value)
+            });
+            assert!(events.try_recv().is_err(), "rejected step from {value}");
+        }
+        for (key, expected) in [("up", "1"), ("down", "0")] {
+            visual.simulate_keystrokes(key);
+            let NumberInputEvent::Change(value) = events.try_recv().unwrap();
+            assert_eq!(value, expected);
+            assert!(events.try_recv().is_err());
+        }
+    }
 
     #[test]
     fn number_input_events_parse_clear_and_preserve_invalid_values() {
