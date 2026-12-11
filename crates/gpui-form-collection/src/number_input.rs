@@ -36,8 +36,9 @@ impl NumberInputState {
     where
         T: FromStr + ToString + 'static,
     {
-        let input = cx
-            .new(|cx| InputState::new(window, cx).validate(|value, _| value.parse::<T>().is_ok()));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).validate(|value, _| crate::input::accepts_edit::<T>(value))
+        });
 
         // GPUI applies valid steps through InputEvent::Change. Retrying a rejected
         // step here would report a change even when the field cannot accept it.
@@ -126,6 +127,59 @@ impl_form_component_shape!(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui_kit::test]
+    fn signed_inputs_keep_the_minus_while_typing(cx: &mut gpui_kit::TestAppContext) {
+        use crate::input::Input;
+        use component_shape_gpui::GpuiComponentShape as _;
+        use gpui_kit::{ParentElement as _, Render, VisualTestContext, div};
+
+        struct View {
+            text: Entity<InputState>,
+            number: Entity<NumberInputState>,
+        }
+        impl Render for View {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .child(gpui_kit::component::input::Input::new(&self.text))
+                    .child(NumberInputField::new(&self.number))
+            }
+        }
+
+        cx.update(gpui_kit::component::init);
+        let window = cx.add_window(|window, cx| View {
+            text: cx.new(|cx| Input::<i32>::new(window, cx)),
+            number: cx.new(|cx| NumberInputState::new::<i32>(window, cx)),
+        });
+        let inputs = window
+            .update(cx, |view, _, cx| {
+                [view.text.clone(), view.number.read(cx).input.clone()]
+            })
+            .unwrap();
+        let mut visual = VisualTestContext::from_window(window.into(), cx);
+        for input in inputs {
+            visual.update(|window, cx| {
+                input.update(cx, |state, cx| state.focus(window, cx));
+                window.draw(cx).clear(cx);
+            });
+            visual.simulate_input("-");
+            input.read_with(&visual.cx, |state, _| {
+                assert_eq!(state.value().as_ref(), "-");
+                assert_eq!(
+                    Input::<i32>::value_change(state, &InputEvent::Change),
+                    ValueChange::Unchanged
+                );
+            });
+            visual.simulate_input("42");
+            input.read_with(&visual.cx, |state, _| {
+                assert_eq!(state.value().as_ref(), "-42");
+                assert_eq!(
+                    Input::<i32>::value_change(state, &InputEvent::Change),
+                    ValueChange::Set(-42)
+                );
+            });
+        }
+    }
 
     #[gpui_kit::test]
     fn number_steps_only_report_changes_inside_the_field_range(cx: &mut gpui_kit::TestAppContext) {
