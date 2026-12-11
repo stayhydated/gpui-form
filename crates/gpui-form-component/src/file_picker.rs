@@ -462,17 +462,18 @@ impl component_shape_gpui::GpuiComponentShapeBuilder<FilePicker> for FilePickerO
 
 impl RenderOnce for FilePicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let is_focused = self.focus_handle(cx).contains_focused(window, cx);
+        let focus_handle = self.focus_handle(cx);
+        let is_focused = focus_handle.contains_focused(window, cx);
         let entity_id = self.state.entity_id();
         let state = self.state.read(cx);
-        let paths = state.paths.clone();
+        let paths = state.paths();
         let last_error = state.last_error.clone();
-        let options = state.options.clone();
+        let options = state.options();
         let mode = self.mode.unwrap_or(options.mode);
         let multiple = self.multiple.unwrap_or(options.multiple);
-        let prompt = self.prompt.clone().or(options.prompt.clone());
-        let placeholder = self.placeholder.clone().or(options.placeholder.clone());
-        let browse_label = self.browse_label.clone().or(options.browse_label.clone());
+        let prompt = self.prompt.or_else(|| options.prompt.clone());
+        let placeholder = self.placeholder.or_else(|| options.placeholder.clone());
+        let browse_label = self.browse_label.or_else(|| options.browse_label.clone());
         let cleanable = self.cleanable.unwrap_or(options.cleanable);
         let appearance = self.appearance.unwrap_or(options.appearance);
         let disabled = self.disabled.unwrap_or(options.disabled);
@@ -480,7 +481,7 @@ impl RenderOnce for FilePicker {
         let has_paths = !paths.is_empty();
         let show_clean = cleanable && has_paths;
         let placeholder = placeholder.unwrap_or_else(|| mode.default_placeholder(cx));
-        let display_title = display_paths(&paths, placeholder, |count| {
+        let display_title = display_paths(paths, placeholder, |count| {
             localize_message(cx, &FilePickerText::PathsSelected { count }).into()
         });
         let prompt = prompt.or_else(|| Some(mode.default_prompt(cx)));
@@ -493,7 +494,7 @@ impl RenderOnce for FilePicker {
 
         div()
             .id(self.id.clone())
-            .track_focus(&self.focus_handle(cx).tab_stop(true))
+            .track_focus(&focus_handle.tab_stop(true))
             .flex_none()
             .w_full()
             .input_text_size(size)
@@ -686,6 +687,37 @@ mod prompt_tests {
     use super::{
         FilePickerMode, FilePickerPromptOutcome, classify_prompt_result, path_prompt_options,
     };
+
+    #[gpui_kit::test]
+    fn cancelling_after_multiple_selection_preserves_paths(cx: &mut gpui_kit::TestAppContext) {
+        use super::{FilePickerEvent, FilePickerState, prompt_for_selection};
+        use gpui_kit::{AppContext as _, Empty, VisualTestContext};
+
+        let window = cx.add_window(|_, _| Empty);
+        let mut visual = VisualTestContext::from_window(window.into(), cx);
+        let picker = visual.update(|window, cx| cx.new(|cx| FilePickerState::new(window, cx)));
+        let mut events = visual.cx.events(&picker);
+        let paths = vec![PathBuf::from("one.txt"), PathBuf::from("two.txt")];
+        for response in [Some(paths.clone()), None] {
+            let cancelled = response.is_none();
+            visual.update(|window, cx| {
+                prompt_for_selection(picker.clone(), FilePickerMode::File, true, None, window, cx);
+            });
+            visual.cx.simulate_path_prompt_response(|options| {
+                assert!(options.files && options.multiple);
+                response
+            });
+            visual.run_until_parked();
+            let event = events.try_recv().unwrap();
+            if cancelled {
+                assert!(matches!(event, FilePickerEvent::Cancel));
+            } else {
+                assert!(matches!(event, FilePickerEvent::Change(selected) if selected == paths));
+            }
+            assert!(events.try_recv().is_err());
+            picker.read_with(&visual.cx, |picker, _| assert_eq!(picker.paths(), paths));
+        }
+    }
 
     #[test]
     fn classifies_every_native_dialog_completion() {
