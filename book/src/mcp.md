@@ -134,6 +134,11 @@ fails. Inspect `valid` and `errors` before submitting: `values`,
 constraints. Their output schemas describe the underlying value types; each
 field's `schema` still publishes the input constraints and validation metadata.
 
+An ordinary patch updates only the supplied fields and preserves generated
+defaults. A nonempty `clear` list rebuilds the holder from fresh defaults and
+the remaining inputs. Set `replace: true` to start from fresh defaults with
+only the new inputs. If you clear and supply the same field, the new value wins.
+
 Bulk patches are atomic. Each form retains up to 128 sessions by default and
 expires sessions after 30 minutes without access. Opening a session beyond the
 limit evicts the oldest sessions; idle expiry is checked before editor

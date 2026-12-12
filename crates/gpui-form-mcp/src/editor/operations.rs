@@ -117,37 +117,46 @@ where
         ));
     }
 
-    let opened_order = session.opened_order;
-    let mut values = if patch.replace {
-        Map::new()
-    } else {
-        session.values.clone()
-    };
-    let next_revision = session.revision + 1;
-    for field in patch.clear {
-        if !Form::descriptor()
-            .fields()
-            .iter()
-            .any(|descriptor| descriptor.name() == field)
-        {
-            return component_shape_mcp::tool_error_result_for(McpToolError::UnknownField {
-                field,
-            });
+    // An ordinary merge must keep generated defaults and previously decoded
+    // fields. Only an explicit reset needs to rebuild from the remaining inputs.
+    let reset = patch.replace || !patch.clear.is_empty();
+    let (mut holder, updates) = if reset {
+        let mut values = if patch.replace {
+            Map::new()
+        } else {
+            session.values.clone()
+        };
+        for field in patch.clear {
+            if !Form::descriptor()
+                .fields()
+                .iter()
+                .any(|descriptor| descriptor.name() == field)
+            {
+                return component_shape_mcp::tool_error_result_for(McpToolError::UnknownField {
+                    field,
+                });
+            }
+            values.remove(&field);
         }
-        values.remove(&field);
-    }
-    for (field, value) in patch.values {
-        values.insert(field, value);
-    }
-    let mut patched_session = match edit_session_from_values::<Form>(values) {
-        Ok(patched_session) => patched_session,
-        Err(error) => return component_shape_mcp::tool_error_result_for(error),
+        values.extend(patch.values);
+        (Form::ValueHolder::default(), values)
+    } else {
+        (session.holder.clone(), patch.values)
     };
-    patched_session.revision = next_revision;
-    patched_session.opened_order = opened_order;
-    patched_session.last_accessed_at = Instant::now();
 
-    *session = patched_session;
+    if let Err(error) = decode_edit_fields::<Form>(&mut holder, &updates) {
+        return component_shape_mcp::tool_error_result_for(error);
+    }
+
+    session.holder = holder;
+    if reset {
+        session.values = updates;
+    } else {
+        session.values.extend(updates);
+    }
+    session.present_fields = session.values.keys().cloned().collect();
+    session.revision += 1;
+    session.last_accessed_at = Instant::now();
 
     edit_session_snapshot_result::<Form>(&patch.session_id, session)
 }
@@ -356,34 +365,23 @@ where
         return Err(McpToolError::decode("values", "expected an object"));
     };
 
-    let session = edit_session_from_values::<Form>(values)?;
-    Ok((session.holder, session.present_fields, session.values))
+    let mut holder = Form::ValueHolder::default();
+    decode_edit_fields::<Form>(&mut holder, &values)?;
+    Ok((holder, values.keys().cloned().collect(), values))
 }
 
-pub(crate) fn edit_session_from_values<Form>(
-    values: Map<String, Value>,
-) -> Result<EditSession<Form::ValueHolder>, McpToolError>
+fn decode_edit_fields<Form>(
+    holder: &mut Form::ValueHolder,
+    values: &Map<String, Value>,
+) -> Result<(), McpToolError>
 where
     Form: McpEditableForm,
     Form::ValueHolder: Clone + Default,
 {
-    let mut holder = Form::ValueHolder::default();
-    let mut present_fields = BTreeSet::new();
-    let mut accepted_values = Map::new();
     for (field, value) in values {
-        Form::decode_field(&mut holder, &field, McpAny::from(value.clone()))?;
-        present_fields.insert(field.clone());
-        accepted_values.insert(field, value);
+        Form::decode_field(holder, field, McpAny::from(value.clone()))?;
     }
-
-    Ok(EditSession {
-        holder,
-        present_fields,
-        values: accepted_values,
-        revision: 0,
-        opened_order: 0,
-        last_accessed_at: Instant::now(),
-    })
+    Ok(())
 }
 
 pub(crate) struct FormPatch {
