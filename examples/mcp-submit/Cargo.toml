@@ -6,14 +6,22 @@ edition.workspace = true
 license = "Unlicense"
 publish = false
 
+[features]
+default = [ "component" ]
+component = [ "dep:gpui-form-collection", "dep:gpui-kit", "gpui-form/runtime" ]
+
 [dependencies]
-gpui-kit = { workspace = true }
-gpui-form = { features = [ "mcp" ], workspace = true }
-gpui-form-collection = { workspace = true }
+gpui-form = { default-features = false, features = [
+  "derive",
+  "mcp",
+], path = "../../crates/gpui-form" }
+gpui-form-collection = { optional = true, workspace = true }
+gpui-kit = { optional = true, workspace = true }
 koruma = { workspace = true }
 koruma-collection = { workspace = true }
 serde = { features = [ "derive" ], workspace = true }
-serde_json = { workspace = true }
+# Keep caller-supplied prompt arguments in the same order in both builds.
+serde_json = { features = [ "preserve_order" ], workspace = true }
 
 [package.metadata.cargo-machete]
 ignored = [ "gpui-kit", "koruma" ]

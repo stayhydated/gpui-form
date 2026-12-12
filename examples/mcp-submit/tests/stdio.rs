@@ -94,6 +94,7 @@ fn stdio_json_rpc_lists_calls_repairs_and_submits_edit_sessions() {
     let tools = listed["result"]["tools"]
         .as_array()
         .expect("tools/list should return tools");
+    assert_eq!(tools.len(), 18);
     let support_tool = tools
         .iter()
         .find(|tool| tool["name"] == "mcp_submit_support_ticket")
@@ -112,11 +113,11 @@ fn stdio_json_rpc_lists_calls_repairs_and_submits_edit_sessions() {
             .iter()
             .any(|tool| tool["name"] == "mcp_submit_support_ticket_edit_open")
     );
-    assert!(
-        tools
-            .iter()
-            .any(|tool| tool["name"] == "mcp_submit_support_ticket_edit_submit")
-    );
+    let edit_submit = tools
+        .iter()
+        .find(|tool| tool["name"] == "mcp_submit_support_ticket_edit_submit")
+        .expect("edit submit tool should be listed");
+    assert_eq!(edit_submit["outputSchema"], support_tool["outputSchema"]);
 
     let listed_resources = server.request(20, "resources/list", json!({}));
     let resources = listed_resources["result"]["resources"]
@@ -154,6 +155,10 @@ fn stdio_json_rpc_lists_calls_repairs_and_submits_edit_sessions() {
     assert_eq!(descriptor["title"], "Submit support ticket");
     assert_eq!(descriptor["fields"][0]["name"], "title");
     assert_eq!(
+        descriptor["fields"][0]["component_backed"],
+        cfg!(feature = "component")
+    );
+    assert_eq!(
         descriptor["fields"][0]["validation_rules"][0]["validator"],
         "NonEmptyValidation"
     );
@@ -172,6 +177,8 @@ fn stdio_json_rpc_lists_calls_repairs_and_submits_edit_sessions() {
             .expect("schema resource should contain text"),
     )
     .expect("schema resource should contain JSON");
+    assert_eq!(schema, support_tool["inputSchema"]);
+    assert_eq!(schema["required"], json!(["title"]));
     assert_eq!(schema["properties"]["title"]["type"], "string");
     assert_eq!(schema["properties"]["title"]["minLength"], 1);
 
@@ -222,7 +229,10 @@ fn stdio_json_rpc_lists_calls_repairs_and_submits_edit_sessions() {
     assert!(repair_prompt_text.contains(descriptor_uri));
     assert!(repair_prompt_text.contains(schema_uri));
     assert!(repair_prompt_text.contains("mcp_submit_support_ticket_edit_patch"));
-    assert!(repair_prompt_text.contains("Caller-provided context"));
+    let (_, context) = repair_prompt_text
+        .split_once("Caller-provided context:")
+        .expect("repair prompt should include caller-provided context");
+    assert!(context.find("validation_issues").unwrap() < context.find("current_values").unwrap());
 
     let submitted = server.request(
         2,
@@ -331,5 +341,35 @@ fn stdio_json_rpc_lists_calls_repairs_and_submits_edit_sessions() {
         })
     );
 
+    server.shutdown();
+}
+
+#[test]
+fn stdio_preserves_defaults_and_application_owned_context() {
+    let mut server = StdioMcp::spawn();
+    let ticket = server.request(
+        1,
+        "tools/call",
+        json!({"name": "mcp_submit_support_ticket", "arguments": {"title": "Login"}}),
+    );
+    assert_eq!(
+        ticket["result"]["structuredContent"],
+        json!({
+            "accepted": true, "kind": "support_ticket", "title": "Login",
+            "details": null, "urgent": false
+        })
+    );
+    let note = server.request(
+        2,
+        "tools/call",
+        json!({"name": "mcp_submit_tenant_note", "arguments": {"body": "Hello"}}),
+    );
+    assert_eq!(
+        note["result"]["structuredContent"],
+        json!({
+            "accepted": true, "kind": "tenant_note", "body": "Hello",
+            "tenant_id": "provided-by-application-context"
+        })
+    );
     server.shutdown();
 }

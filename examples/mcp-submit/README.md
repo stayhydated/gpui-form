@@ -15,9 +15,20 @@ The example covers:
 
 ## Example
 
-Run the server from the workspace root, then connect an MCP client over stdio
-and list tools to inspect the generated submit and `*_edit_*` tools.
+Run the server from the workspace root. The default `component` feature uses
+the GPUI input component for the ticket title.
 
 ```sh
-cargo run -p mcp-submit
+cargo run -p mcp-submit --locked
 ```
+
+To run without GPUI Kit, the form runtime, or the component collection, use
+the headless build.
+
+```sh
+cargo run -p mcp-submit --no-default-features --locked
+```
+
+Both builds expose the same submit and `*_edit_*` tools, resources, and prompts
+over stdio. The headless build uses a hidden field for `title`, so its metadata
+omits the component marker. MCP clients still supply a nonempty title.

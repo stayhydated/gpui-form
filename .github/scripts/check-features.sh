@@ -75,3 +75,13 @@ check runtime false "runtime" "runtime"
 check mcp false "mcp" "mcp"
 check mcp-jiff false "mcp,jiff" "mcp,jiff"
 check mcp-decimal false "mcp,rust_decimal" "mcp,rust_decimal"
+
+# Workspace-wide tests enable the example's component feature. Exercise the
+# real derive + MCP consumer separately and catch accidental UI dependencies.
+headless=(-p mcp-submit --no-default-features --locked)
+cargo tree "${headless[@]}" --edges normal,build --prefix none > "$consumer_dir/headless.tree"
+if grep -E '^(gpui-kit|gpui-form-runtime|gpui-form-collection) ' "$consumer_dir/headless.tree"; then
+    echo "Unexpected GUI dependency in the headless MCP example" >&2
+    exit 1
+fi
+cargo test "${headless[@]}" --test stdio
