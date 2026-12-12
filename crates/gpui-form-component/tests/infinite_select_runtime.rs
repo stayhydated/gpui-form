@@ -520,6 +520,23 @@ fn selection_updates_preserve_paths_and_event_payloads(cx: &mut gpui_kit::TestAp
         assert_eq!(children[0].read(cx).selected_index(cx).unwrap().row, 1);
         assert_eq!(children[1].read(cx).selected_index(cx).unwrap().row, 0);
     });
+
+    // Confirming Canada resets Quebec to Ontario. A second confirmation is a no-op.
+    for (previous, expected_depth) in [("Canada/Quebec/Montreal", 1), ("Canada/Ontario/Toronto", 0)]
+    {
+        visual.update(|_, cx| {
+            let master = state.read(cx).master_select();
+            master.update(cx, |select, cx| {
+                cx.emit(SelectEvent::<Vec<InfiniteSelectItem<Country>>>::Confirm(
+                    select.selected_value().cloned(),
+                ));
+            });
+        });
+        let event = events.borrow_mut().pop().unwrap();
+        assert_eq!(event.previous_key_path().to_string(), previous);
+        assert_eq!(event.key_path().to_string(), "Canada/Ontario/Toronto");
+        assert_eq!(event.changed_depth(), expected_depth);
+    }
     drop(subscription);
     drop(state);
     drop(visual);

@@ -120,13 +120,6 @@ pub(super) fn selected_index(row: usize) -> Option<IndexPath> {
 pub(super) fn first_changed_depth(
     previous: &InfiniteSelectPath,
     next: &InfiniteSelectPath,
-) -> usize {
-    let max_depth = previous.len().max(next.len());
-    for depth in 0..max_depth {
-        if previous.get(depth) != next.get(depth) {
-            return depth;
-        }
-    }
-
-    max_depth.saturating_sub(1)
+) -> Option<usize> {
+    (0..previous.len().max(next.len())).find(|&depth| previous.get(depth) != next.get(depth))
 }
