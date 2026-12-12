@@ -9,8 +9,8 @@ pub trait InfiniteSelectValue: Sized + Clone + Default + PartialEq + 'static {
 
     /// Returns a stable key for this variant.
     ///
-    /// The derived implementation currently mirrors `variant_name()`, which is
-    /// stable across enum reordering and suitable for persisted paths.
+    /// The derive uses the variant name unless overridden by `#[tuple_enum(key = "...")]`.
+    /// Keys must be nonempty and unique among siblings. An empty path represents no selection.
     fn variant_key(&self) -> &'static str;
 
     /// Returns the localized label for this specific variant.

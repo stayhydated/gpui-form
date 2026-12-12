@@ -15,6 +15,10 @@ Most applications enable the `derive` feature on
 `Clone + Default + PartialEq + 'static`; nested payload types must also
 implement `Default`.
 
+Every variant needs a selection path. The derive rejects `#[tuple_enum(skip)]`.
+Keys default to variant names. Use `#[tuple_enum(key = "stable-name")]` to
+preserve a key across a rename. Choose a nonempty key unique among siblings.
+
 [codecov-badge]: https://codecov.io/github/stayhydated/gpui-form/graph/badge.svg?branch=master&component=gpui-form-component-derive
 [codecov]: https://codecov.io/github/stayhydated/gpui-form
 [crate-badge]: https://img.shields.io/crates/v/gpui-form-component-derive.svg?label=gpui-form-component-derive

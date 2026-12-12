@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use syn::{DeriveInput, Ident, Type};
 
 #[derive(FromVariant)]
-#[darling(attributes(tuple_enum))]
+#[darling(attributes(tuple_enum), and_then = Self::validate)]
 struct VariantArgs {
     ident: Ident,
     fields: darling::ast::Fields<syn::Field>,
@@ -14,6 +14,24 @@ struct VariantArgs {
     skip: bool,
     #[darling(default)]
     key: Option<String>,
+}
+
+impl VariantArgs {
+    fn validate(self) -> darling::Result<Self> {
+        if self.skip {
+            return Err(darling::Error::custom(
+                "remove `tuple_enum(skip)` because InfiniteSelect requires a selection path for every variant",
+            )
+            .with_span(&self.ident));
+        }
+        if self.key.as_deref() == Some("") {
+            return Err(darling::Error::custom(
+                "infinite-select keys must be nonempty because the empty path represents no selection",
+            )
+            .with_span(&self.ident));
+        }
+        Ok(self)
+    }
 }
 
 #[derive(FromDeriveInput)]
@@ -187,7 +205,6 @@ pub fn from(input: TokenStream) -> TokenStream {
     let variants: Result<Vec<VariantInfo>, syn::Error> = match &args.data {
         darling::ast::Data::Enum(variants) => variants
             .iter()
-            .filter(|variant| !variant.skip)
             .map(|variant| {
                 let (inner_type, field_name) = match &variant.fields.style {
                     darling::ast::Style::Tuple => {
@@ -1003,9 +1020,37 @@ mod tests {
     }
 
     #[test]
+    fn empty_variant_key_conflicts_with_the_empty_path() {
+        let variant: syn::Variant = syn::parse_quote!(
+            #[tuple_enum(key = "")]
+            Missing
+        );
+        let error = VariantArgs::from_variant(&variant)
+            .err()
+            .expect("empty key must fail");
+        assert!(error.to_string().contains("keys must be nonempty"));
+    }
+
+    #[test]
+    fn skipped_variant_has_no_selection_path() {
+        let variant: syn::Variant = syn::parse_quote!(
+            #[tuple_enum(skip)]
+            Hidden
+        );
+        let error = VariantArgs::from_variant(&variant)
+            .err()
+            .expect("skipped variant must fail");
+        assert!(
+            error
+                .to_string()
+                .contains("selection path for every variant")
+        );
+    }
+
+    #[test]
     fn variant_args_parse_custom_key() {
         let variant: syn::Variant = syn::parse_quote!(
-            #[tuple_enum(key = "docs/reference")]
+            #[tuple_enum(key = "docs/reference", skip = false)]
             Docs
         );
 
