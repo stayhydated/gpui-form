@@ -258,24 +258,9 @@ where
         Response: Serialize + McpJsonSchema,
         Error: fmt::Display,
     {
-        let server = self.server;
-        ensure_form_tool_and_editor_submit_tools_available::<Form, Response>(server)?;
-        let handler = Arc::new(handler);
-        insert_executor::<Form, Response, _>(server, {
-            let handler = Arc::clone(&handler);
-            move |input| {
-                component_shape_mcp::serialize_handler_response(handler(input.into_value_holder()))
-            }
-        })?;
-        insert_editor_tools_with_session_submit::<Form, Response, _>(
-            server,
-            Form::descriptor(),
-            {
-                let handler = Arc::clone(&handler);
-                move |holder| component_shape_mcp::serialize_handler_response(handler(holder))
-            },
-            options,
-        )
+        SubmitEditorPlan::<Form>::new::<Response>()?.register(self.server, options, move |holder| {
+            component_shape_mcp::serialize_handler_response(handler(holder))
+        })
     }
 
     /// Register an async value-holder submit tool and editable holder-session
@@ -307,31 +292,23 @@ where
         Error: fmt::Display,
     {
         let handler = Arc::new(handler);
-        let server = self.server;
-        ensure_form_tool_and_editor_submit_tools_available::<Form, Response>(server)?;
-        insert_executor_async::<Form, Response, _>(server, {
-            let handler = Arc::clone(&handler);
-            move |input| {
-                let handler = Arc::clone(&handler);
-                let future = handler(input.into_value_holder());
+        let direct = Arc::clone(&handler);
+        SubmitEditorPlan::<Form>::new::<Response>()?.register_async(
+            self.server,
+            options,
+            move |holder| {
+                let future = direct(holder);
                 Box::pin(
                     async move { component_shape_mcp::serialize_handler_response(future.await) },
                 )
-            }
-        })?;
-        insert_editor_tools_with_session_submit_async::<Form, Response, _>(
-            server,
-            Form::descriptor(),
-            {
-                let handler = Arc::clone(&handler);
-                move |holder| {
-                    let handler = Arc::clone(&handler);
-                    Box::pin(async move {
-                        component_shape_mcp::serialize_handler_response(handler(holder).await)
-                    }) as ToolFuture
-                }
             },
-            options,
+            move |holder| {
+                // A holder edit-submit creates the handler future on first poll.
+                let handler = Arc::clone(&handler);
+                Box::pin(async move {
+                    component_shape_mcp::serialize_handler_response(handler(holder).await)
+                })
+            },
         )
     }
 
@@ -397,36 +374,13 @@ where
         Response: Serialize + McpJsonSchema,
         Error: fmt::Display,
     {
-        let server = self.server;
-        ensure_form_tool_and_editor_submit_tools_available::<Form, Response>(server)?;
-        let handler = Arc::new(handler);
-        insert_executor::<Form, Response, _>(server, {
-            let handler = Arc::clone(&handler);
-            move |input| {
-                let model = match Form::holder_into_model(input.into_value_holder()) {
-                    Ok(model) => model,
-                    Err(error) => return component_shape_mcp::tool_error_result_for(error),
-                };
-
-                component_shape_mcp::serialize_handler_response(handler(model))
-            }
-        })?;
-        insert_editor_tools_with_session_submit::<Form, Response, _>(
-            server,
-            Form::descriptor(),
-            {
-                let handler = Arc::clone(&handler);
-                move |holder| {
-                    let model = match Form::holder_into_model(holder) {
-                        Ok(model) => model,
-                        Err(error) => return component_shape_mcp::tool_error_result_for(error),
-                    };
-
-                    component_shape_mcp::serialize_handler_response(handler(model))
-                }
-            },
-            options,
-        )
+        SubmitEditorPlan::<Form>::new::<Response>()?.register(self.server, options, move |holder| {
+            let model = match Form::holder_into_model(holder) {
+                Ok(model) => model,
+                Err(error) => return component_shape_mcp::tool_error_result_for(error),
+            };
+            component_shape_mcp::serialize_handler_response(handler(model))
+        })
     }
 
     pub fn model_async<Handler, Fut, Response, Error>(
@@ -489,46 +443,24 @@ where
         Error: fmt::Display,
     {
         let handler = Arc::new(handler);
-        let server = self.server;
-        ensure_form_tool_and_editor_submit_tools_available::<Form, Response>(server)?;
-        insert_executor_async::<Form, Response, _>(server, {
-            let handler = Arc::clone(&handler);
-            move |input| {
-                let handler = Arc::clone(&handler);
-                match Form::holder_into_model(input.into_value_holder()) {
-                    Ok(model) => {
-                        let future = handler(model);
-                        Box::pin(async move {
-                            component_shape_mcp::serialize_handler_response(future.await)
-                        })
-                    },
-                    Err(error) => Box::pin(std::future::ready(
-                        component_shape_mcp::tool_error_result_for(error),
-                    )),
-                }
+        let call = move |holder| -> ToolFuture {
+            match Form::holder_into_model(holder) {
+                Ok(model) => {
+                    let future = handler(model);
+                    Box::pin(async move {
+                        component_shape_mcp::serialize_handler_response(future.await)
+                    })
+                },
+                Err(error) => Box::pin(std::future::ready(
+                    component_shape_mcp::tool_error_result_for(error),
+                )),
             }
-        })?;
-        insert_editor_tools_with_session_submit_async::<Form, Response, _>(
-            server,
-            Form::descriptor(),
-            {
-                let handler = Arc::clone(&handler);
-                move |holder| {
-                    let handler = Arc::clone(&handler);
-                    match Form::holder_into_model(holder) {
-                        Ok(model) => {
-                            let future = handler(model);
-                            Box::pin(async move {
-                                component_shape_mcp::serialize_handler_response(future.await)
-                            }) as ToolFuture
-                        },
-                        Err(error) => Box::pin(std::future::ready(
-                            component_shape_mcp::tool_error_result_for(error),
-                        )) as ToolFuture,
-                    }
-                }
-            },
+        };
+        SubmitEditorPlan::<Form>::new::<Response>()?.register_async(
+            self.server,
             options,
+            call.clone(),
+            call,
         )
     }
 }
@@ -544,7 +476,7 @@ where
 {
     let definition = McpFormInput::<Form>::tool_definition_for_response::<Response>()?;
     let resource_specs = form_resource_specs(Form::descriptor())?;
-    ensure_tool_definitions_available(server, &[definition.definition().clone()])?;
+    ensure_tool_definitions_available(server, [definition.definition()])?;
     register_form_resource_specs_if_missing(server, resource_specs)?;
     server.add_typed_tool(definition, call)
 }
@@ -560,7 +492,7 @@ where
 {
     let definition = McpFormInput::<Form>::tool_definition_for_response::<Response>()?;
     let resource_specs = form_resource_specs(Form::descriptor())?;
-    ensure_tool_definitions_available(server, &[definition.definition().clone()])?;
+    ensure_tool_definitions_available(server, [definition.definition()])?;
     register_form_resource_specs_if_missing(server, resource_specs)?;
     server.add_typed_tool_async(definition, call)
 }
@@ -580,20 +512,4 @@ where
             .map(|()| holder)
             .map_err(validation_issues_error)
     })
-}
-
-pub(crate) fn ensure_form_tool_and_editor_submit_tools_available<Form, Response>(
-    server: &McpServer,
-) -> Result<(), McpToolError>
-where
-    Form: McpEditableForm,
-    Response: McpJsonSchema,
-    Form::ValueHolder: Clone + Default,
-{
-    let mut definitions =
-        vec![McpFormInput::<Form>::tool_definition_for_response::<Response>()?.into_definition()];
-    definitions.extend(editor_tool_definitions::<Form>()?);
-    definitions
-        .push(session_submit_tool_definition::<Response>(Form::descriptor())?.into_definition());
-    ensure_tool_definitions_available(server, &definitions)
 }

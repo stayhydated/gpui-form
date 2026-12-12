@@ -1,13 +1,12 @@
 use crate::*;
 
-pub(crate) fn ensure_tool_definitions_available(
+pub(crate) fn ensure_tool_definitions_available<'a>(
     server: &McpServer,
-    definitions: &[ToolDefinition],
+    definitions: impl IntoIterator<Item = &'a ToolDefinition>,
 ) -> Result<(), McpToolError> {
     for definition in definitions {
-        let name = definition.name.to_string();
-        if server.contains_tool(&name) {
-            return Err(McpToolError::duplicate_tool(name));
+        if server.contains_tool(&definition.name) {
+            return Err(McpToolError::duplicate_tool(definition.name.to_string()));
         }
     }
 
