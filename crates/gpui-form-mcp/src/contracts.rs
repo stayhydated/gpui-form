@@ -143,16 +143,7 @@ where
     pub fn tool_definition() -> Result<McpTypedTool<Self>, McpToolError> {
         let descriptor = Form::descriptor();
         descriptor.tool_metadata().validate()?;
-        let mut tool = component_shape_mcp::tool_definition_for_input_with_annotations::<Self>(
-            descriptor.tool_name(),
-            Some(descriptor.title()),
-            Some(descriptor.description()),
-            None,
-            None,
-        )?;
-        descriptor.apply_tool_metadata(tool.definition_mut());
-        component_shape_mcp::validate_tool_definition(tool.definition())?;
-        Ok(tool)
+        Self::tool_definition_with_output(descriptor, None)
     }
 
     pub fn tool_definition_for_response<Response>() -> Result<McpTypedTool<Self>, McpToolError>
@@ -161,11 +152,18 @@ where
     {
         let descriptor = Form::descriptor();
         descriptor.tool_metadata().validate()?;
+        Self::tool_definition_with_output(descriptor, Some(descriptor.output_schema::<Response>()))
+    }
+
+    pub(crate) fn tool_definition_with_output(
+        descriptor: McpFormDescriptor,
+        output_schema: Option<McpSchema>,
+    ) -> Result<McpTypedTool<Self>, McpToolError> {
         let mut tool = component_shape_mcp::tool_definition_for_input_with_annotations::<Self>(
             descriptor.tool_name(),
             Some(descriptor.title()),
             Some(descriptor.description()),
-            Some(descriptor.output_schema::<Response>()),
+            output_schema,
             None,
         )?;
         descriptor.apply_tool_metadata(tool.definition_mut());
@@ -251,11 +249,7 @@ pub trait McpSubmitArgument: Sized + 'static {
         <Self::Form as McpForm>::ValueHolder: Clone + Default,
         Response: McpJsonSchema,
     {
-        let descriptor = Self::Form::descriptor();
-        let mut definitions = vec![submit_tool_definition_for_response::<Self::Form, Response>()?];
-        definitions.extend(editor_tool_definitions::<Self::Form>()?);
-        definitions.push(session_submit_tool_definition::<Response>(descriptor)?.into_definition());
-        Ok(definitions)
+        Ok(SubmitEditorPlan::<Self::Form>::new::<Response>()?.into_tool_definitions())
     }
 }
 

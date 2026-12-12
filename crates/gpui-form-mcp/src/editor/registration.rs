@@ -13,53 +13,92 @@ where
 {
     let definitions = editor_typed_tool_definitions::<Form>(descriptor)?;
     let resource_specs = form_resource_specs(descriptor)?;
-    ensure_tool_definitions_available(server, &definitions.as_tool_definitions())?;
+    ensure_tool_definitions_available(server, definitions.as_tool_definitions())?;
     register_form_resource_specs_if_missing(server, resource_specs)?;
 
     let sessions = Arc::new(Mutex::new(EditSessions::new(options)));
     insert_editor_tools_with_sessions::<Form>(server, definitions, sessions)
 }
 
-pub(crate) fn insert_editor_tools_with_session_submit<Form, Response, Call>(
-    server: &mut McpServer,
+/// Keep the typed tools through preflight so installation uses the exact
+/// definitions that passed validation and name checks.
+pub(crate) struct SubmitEditorPlan<Form: McpForm> {
     descriptor: McpFormDescriptor,
-    call: Call,
-    options: McpFormEditorOptions,
-) -> Result<(), McpToolError>
-where
-    Form: McpEditableForm,
-    Response: McpJsonSchema,
-    Form::ValueHolder: Clone + Default + Send + 'static,
-    Call: Fn(Form::ValueHolder) -> ToolCallResult + Send + Sync + 'static,
-{
-    let definitions = editor_typed_tool_definitions::<Form>(descriptor)?;
-    let session_submit = session_submit_tool_definition::<Response>(descriptor)?;
-    let sessions = Arc::new(Mutex::new(EditSessions::new(options)));
-    insert_editor_tools_with_sessions::<Form>(server, definitions, Arc::clone(&sessions))?;
-    server.add_typed_tool(session_submit, move |input| {
-        submit_edit_session::<Form, _>(input, &sessions, &call)
-    })
+    submit: McpTypedTool<McpFormInput<Form>>,
+    editor: McpFormEditorToolDefinitions<Form>,
+    session_submit: McpTypedTool<McpFormEditSubmitInput>,
 }
 
-pub(crate) fn insert_editor_tools_with_session_submit_async<Form, Response, Call>(
-    server: &mut McpServer,
-    descriptor: McpFormDescriptor,
-    call: Call,
-    options: McpFormEditorOptions,
-) -> Result<(), McpToolError>
+impl<Form> SubmitEditorPlan<Form>
 where
     Form: McpEditableForm,
-    Response: McpJsonSchema,
-    Form::ValueHolder: Clone + Default + Send + 'static,
-    Call: Fn(Form::ValueHolder) -> ToolFuture + Send + Sync + 'static,
+    Form::ValueHolder: Clone + Default,
 {
-    let definitions = editor_typed_tool_definitions::<Form>(descriptor)?;
-    let session_submit = session_submit_tool_definition::<Response>(descriptor)?;
-    let sessions = Arc::new(Mutex::new(EditSessions::new(options)));
-    insert_editor_tools_with_sessions::<Form>(server, definitions, Arc::clone(&sessions))?;
-    server.add_typed_tool_async(session_submit, move |input| {
-        submit_edit_session_async::<Form, _>(input, &sessions, &call)
-    })
+    pub(crate) fn new<Response: McpJsonSchema>() -> Result<Self, McpToolError> {
+        let descriptor = Form::descriptor();
+        descriptor.tool_metadata().validate()?;
+        let output = descriptor.output_schema::<Response>();
+        Ok(Self {
+            descriptor,
+            submit: McpFormInput::tool_definition_with_output(descriptor, Some(output.clone()))?,
+            editor: editor_typed_tool_definitions::<Form>(descriptor)?,
+            session_submit: session_submit_tool_definition(descriptor, output)?,
+        })
+    }
+
+    pub(crate) fn into_tool_definitions(self) -> Vec<ToolDefinition> {
+        let mut definitions = vec![self.submit.into_definition()];
+        definitions.extend(self.editor.into_tool_definitions());
+        definitions.push(self.session_submit.into_definition());
+        definitions
+    }
+
+    fn prepare(&self, server: &mut McpServer) -> Result<(), McpToolError> {
+        let definitions = std::iter::once(self.submit.definition())
+            .chain(self.editor.as_tool_definitions())
+            .chain(std::iter::once(self.session_submit.definition()));
+        ensure_tool_definitions_available(server, definitions)?;
+        register_form_resource_specs_if_missing(server, form_resource_specs(self.descriptor)?)
+    }
+
+    pub(crate) fn register(
+        self,
+        server: &mut McpServer,
+        options: McpFormEditorOptions,
+        call: impl Fn(Form::ValueHolder) -> ToolCallResult + Send + Sync + 'static,
+    ) -> Result<(), McpToolError>
+    where
+        Form::ValueHolder: Send,
+    {
+        self.prepare(server)?;
+        let call = Arc::new(call);
+        let direct = Arc::clone(&call);
+        server.add_typed_tool(self.submit, move |input| direct(input.into_value_holder()))?;
+        let sessions = Arc::new(Mutex::new(EditSessions::new(options)));
+        insert_editor_tools_with_sessions::<Form>(server, self.editor, Arc::clone(&sessions))?;
+        server.add_typed_tool(self.session_submit, move |input| {
+            submit_edit_session::<Form, _>(input, &sessions, call.as_ref())
+        })
+    }
+
+    pub(crate) fn register_async(
+        self,
+        server: &mut McpServer,
+        options: McpFormEditorOptions,
+        direct: impl Fn(Form::ValueHolder) -> ToolFuture + Send + Sync + 'static,
+        edit: impl Fn(Form::ValueHolder) -> ToolFuture + Send + Sync + 'static,
+    ) -> Result<(), McpToolError>
+    where
+        Form::ValueHolder: Send,
+    {
+        self.prepare(server)?;
+        server.add_typed_tool_async(self.submit, move |input| direct(input.into_value_holder()))?;
+        let sessions = Arc::new(Mutex::new(EditSessions::new(options)));
+        insert_editor_tools_with_sessions::<Form>(server, self.editor, Arc::clone(&sessions))?;
+        server.add_typed_tool_async(self.session_submit, move |input| {
+            submit_edit_session_async::<Form, _>(input, &sessions, &edit)
+        })
+    }
 }
 
 pub(crate) fn insert_editor_tools_with_sessions<Form>(
@@ -175,15 +214,15 @@ impl<Form> McpFormEditorToolDefinitions<Form>
 where
     Form: McpForm,
 {
-    fn as_tool_definitions(&self) -> Vec<ToolDefinition> {
-        vec![
-            self.open.definition().clone(),
-            self.list.definition().clone(),
-            self.read.definition().clone(),
-            self.patch.definition().clone(),
-            self.validate.definition().clone(),
-            self.close.definition().clone(),
-            self.close_all.definition().clone(),
+    fn as_tool_definitions(&self) -> [&ToolDefinition; 7] {
+        [
+            self.open.definition(),
+            self.list.definition(),
+            self.read.definition(),
+            self.patch.definition(),
+            self.validate.definition(),
+            self.close.definition(),
+            self.close_all.definition(),
         ]
     }
 
@@ -320,12 +359,10 @@ pub(crate) fn session_mutation_annotations(destructive: bool) -> McpToolAnnotati
         .open_world(false)
 }
 
-pub(crate) fn session_submit_tool_definition<Response>(
+fn session_submit_tool_definition(
     descriptor: McpFormDescriptor,
-) -> Result<McpTypedTool<McpFormEditSubmitInput>, McpToolError>
-where
-    Response: McpJsonSchema,
-{
+    output: McpSchema,
+) -> Result<McpTypedTool<McpFormEditSubmitInput>, McpToolError> {
     let tool_names = editor_tool_names(descriptor);
     editor_tool_definition::<McpFormEditSubmitInput>(
         tool_names.submit,
@@ -334,7 +371,7 @@ where
             "Submit the current values from an editable {} form session.",
             descriptor.form_name()
         ),
-        descriptor.output_schema::<Response>(),
+        output,
         McpToolAnnotations::new()
             .read_only(false)
             .destructive(true)

@@ -99,3 +99,102 @@ fn form_input_pairs_descriptor_schema_with_generated_decode() {
 
     assert_eq!(input.into_value_holder().available_on, "2026-06-10");
 }
+
+#[test]
+fn submit_and_editor_share_one_response_schema_per_registration() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static BUILDS: AtomicUsize = AtomicUsize::new(0);
+    #[derive(serde::Serialize)]
+    struct Response {}
+
+    impl crate::McpJsonSchema for Response {
+        fn json_schema() -> crate::McpSchema {
+            BUILDS.fetch_add(1, Ordering::Relaxed);
+            crate::McpSchema::object()
+        }
+    }
+
+    let mut server = McpServer::new("schema-count", "1");
+    form::<Booking>(&mut server)
+        .holder_with_editor(|_| Ok::<_, String>(Response {}))
+        .unwrap();
+    assert_eq!(BUILDS.load(Ordering::Relaxed), 1);
+    let tools = server.list_tools();
+    let schema = |name: &str| {
+        tools
+            .iter()
+            .find(|tool| tool.name == name)
+            .unwrap()
+            .output_schema
+            .as_deref()
+            .unwrap()
+    };
+    assert_eq!(
+        schema("reserve_booking"),
+        schema("reserve_booking_edit_submit")
+    );
+}
+
+#[test]
+fn edit_submit_collision_leaves_tools_and_resources_untouched() {
+    let mut server = McpServer::new("collision", "1");
+    let mut existing = crate::submit_tool_definition::<Booking>().unwrap();
+    let name = crate::editor_tool_names(Booking::descriptor()).submit;
+    existing.name = name.clone().into();
+    server.add_tool(existing, |_| unreachable!()).unwrap();
+
+    let error = form::<Booking>(&mut server)
+        .holder_with_editor(|_| Ok::<_, String>(McpObject::empty()))
+        .unwrap_err();
+    assert_eq!(error, crate::McpToolError::duplicate_tool(name));
+    assert_eq!(server.tool_count(), 1);
+    assert_eq!(server.resource_count(), 0);
+}
+
+#[test]
+fn async_submit_factories_keep_their_execution_context() {
+    use serde_json::json;
+    use std::thread;
+
+    // The blocking server resolves a call here and polls its future on the
+    // runtime thread. Only the holder edit-submit factory runs on first poll.
+    let caller = thread::current().id();
+    let factory = move || {
+        let on_caller = thread::current().id() == caller;
+        async move { McpObject::from_value(json!({"on_caller": on_caller})) }
+    };
+
+    for model in [false, true] {
+        let mut server = McpServer::new("async-submit", "1");
+        if model {
+            form::<Booking>(&mut server)
+                .model_async_with_editor(move |_| factory())
+                .unwrap();
+        } else {
+            form::<Booking>(&mut server)
+                .holder_async_with_editor(move |_| factory())
+                .unwrap();
+        }
+
+        let values = json!({"available_on": "2026-06-10"});
+        let submitted = server.call_tool("reserve_booking", Some(values.clone()));
+        assert_eq!(
+            submitted.structured_content,
+            Some(json!({"on_caller": true}))
+        );
+
+        let opened = server.call_tool("reserve_booking_edit_open", Some(json!({"values": values})));
+        let edited = server.call_tool(
+            "reserve_booking_edit_submit",
+            Some(json!({"session_id": opened.structured_content.unwrap()["session_id"]})),
+        );
+        assert_eq!(edited.structured_content, Some(json!({"on_caller": model})));
+    }
+}
+
+impl crate::McpFormModel for Booking {
+    fn holder_into_model(_: BookingHolder) -> Result<Self, crate::McpToolError> {
+        Ok(Self)
+    }
+}

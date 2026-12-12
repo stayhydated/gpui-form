@@ -12,7 +12,11 @@ use serde::{Deserialize, Serialize};
     )
 )]
 pub struct SupportTicket {
-    #[gpui_form(component(gpui_form_collection::input::Input::<String>))]
+    #[cfg_attr(
+        feature = "component",
+        gpui_form(component(gpui_form_collection::input::Input::<String>))
+    )]
+    #[cfg_attr(not(feature = "component"), gpui_form(hidden))]
     #[koruma(NonEmptyValidation::<_>)]
     title: String,
 

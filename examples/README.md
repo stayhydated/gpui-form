@@ -6,7 +6,7 @@ generated GPUI views to scaffold generation and MCP servers.
 | Package | Command | Demonstrates |
 | --- | --- | --- |
 | `gpui-form-component-story` | `cargo run -p gpui-form-component-story` | Reusable date, file, and infinite-select components |
-| `mcp-submit` | `cargo run -p mcp-submit` | Generated MCP submit, editor, resource, and prompt surfaces |
+| [`mcp-submit`](mcp-submit/README.md) | `cargo run -p mcp-submit` | Generated MCP tools, resources, and prompts. Add `--no-default-features` to run without GPUI. |
 | `prototyping` | `cargo run -p prototyping` | Inventory-driven scaffold generation and formatting |
 | `some-lib-forms` | `cargo run -p some-lib-forms` | Generated forms in a GPUI Storybook gallery |
 
