@@ -12,7 +12,7 @@ and components to render, validate, and reconstruct those models.
 All workspace packages require Rust 1.100 or newer. GPUI integrations use
 GPUI Kit 0.12.0; headless MCP consumers can disable the facade's `runtime` feature.
 
-Use gpui-form 0.11 with GPUI Kit 0.12 and Storybook 0.10 when your
+Use gpui-form 0.12 with GPUI Kit 0.12 and Storybook 0.11 when your
 application includes stories.
 
 ## Overview
