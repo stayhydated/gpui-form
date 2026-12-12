@@ -33,7 +33,7 @@ rust_decimal = ["dep:rust_decimal"]
 
 [dependencies]
 gpui-form = { path = "$repo_root/crates/gpui-form", default-features = $defaults, features = [$feature_list] }
-jiff = { version = "1.0.3", optional = true }
+jiff = { version = "1.1.1", optional = true }
 rust_decimal = { version = "1.43", optional = true }
 EOF
     # Each temporary workspace is a Cargo root, so dependency source patches

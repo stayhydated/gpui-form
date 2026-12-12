@@ -23,7 +23,7 @@ syn = { features = [ "full" ], workspace = true }
 [dev-dependencies]
 gpui-form-collection = { workspace = true }
 gpui-kit = { workspace = true }
-trybuild = "1.0.126"
+trybuild = "1.0.127"
 
 [lints]
 workspace = true
