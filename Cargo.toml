@@ -29,49 +29,49 @@ license = "MIT OR Apache-2.0"
 publish = true
 repository = "https://github.com/stayhydated/gpui-form"
 rust-version = "1.100"
-version = "0.11.0"
+version = "0.12.0"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
 bon = "3.10.3"
 clap = "4.6.10"
-component-shape = "0.6.0"
-component-shape-codegen = "0.6.0"
-component-shape-gpui = "0.6.0"
-component-shape-mcp = "0.6.0"
+component-shape = "0.7.0"
+component-shape-codegen = "0.7.0"
+component-shape-gpui = "0.7.0"
+component-shape-mcp = "0.7.0"
 console_error_panic_hook = "0.1.7"
 darling = "0.24.1"
 derive_more = "2.1.1"
 dioxus = { default-features = false, version = "0.7.10" }
-es-fluent = "=0.22.0"
-es-fluent-build = "=0.22.0"
-es-fluent-manager-embedded = "=0.22.0"
-gpui-es-fluent = "0.6.0"
-gpui-form = { path = "crates/gpui-form", version = "0.11.0" }
-gpui-form-codegen = { path = "crates/gpui-form-codegen", version = "0.11.0" }
-gpui-form-collection = { path = "crates/gpui-form-collection", version = "0.11.0" }
-gpui-form-collection-derive = { path = "crates/gpui-form-collection-derive", version = "0.11.0" }
-gpui-form-component = { path = "crates/gpui-form-component", version = "0.11.0" }
-gpui-form-component-derive = { path = "crates/gpui-form-component-derive", version = "0.11.0" }
-gpui-form-core = { path = "crates/gpui-form-core", version = "0.11.0" }
-gpui-form-derive = { path = "crates/gpui-form-derive", version = "0.11.0" }
-gpui-form-mcp = { path = "crates/gpui-form-mcp", version = "0.11.0" }
-gpui-form-prototyping-core = { path = "crates/gpui-form-prototyping-core", version = "0.11.0" }
-gpui-form-runtime = { path = "crates/gpui-form-runtime", version = "0.11.0" }
-gpui-form-schema = { path = "crates/gpui-form-schema", version = "0.11.0" }
+es-fluent = "=0.23.0"
+es-fluent-build = "=0.23.0"
+es-fluent-manager-embedded = "=0.23.0"
+gpui-es-fluent = "0.7.0"
+gpui-form = { path = "crates/gpui-form", version = "0.12.0" }
+gpui-form-codegen = { path = "crates/gpui-form-codegen", version = "0.12.0" }
+gpui-form-collection = { path = "crates/gpui-form-collection", version = "0.12.0" }
+gpui-form-collection-derive = { path = "crates/gpui-form-collection-derive", version = "0.12.0" }
+gpui-form-component = { path = "crates/gpui-form-component", version = "0.12.0" }
+gpui-form-component-derive = { path = "crates/gpui-form-component-derive", version = "0.12.0" }
+gpui-form-core = { path = "crates/gpui-form-core", version = "0.12.0" }
+gpui-form-derive = { path = "crates/gpui-form-derive", version = "0.12.0" }
+gpui-form-mcp = { path = "crates/gpui-form-mcp", version = "0.12.0" }
+gpui-form-prototyping-core = { path = "crates/gpui-form-prototyping-core", version = "0.12.0" }
+gpui-form-runtime = { path = "crates/gpui-form-runtime", version = "0.12.0" }
+gpui-form-schema = { path = "crates/gpui-form-schema", version = "0.12.0" }
 gpui-kit = "0.12.0"
-gpui-storybook = "0.10.0"
+gpui-storybook = "0.11.0"
 heck = "0.5.0"
 icu_calendar = "2.4.0"
 icu_datetime = "2.4.0"
 icu_locale_core = "2.4.0"
 insta = "1.49.0"
 inventory = "0.3.25"
-iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.2.0" }
+iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.3.0" }
 jiff = "1.1.1"
-koruma = "0.14.0"
-koruma-collection = "0.14.0"
-koruma-derive-core = "0.14.0"
+koruma = "0.15.0"
+koruma-collection = "0.15.0"
+koruma-derive-core = "0.15.0"
 prettyplease = "0.3.0"
 proc-macro-crate = "3.5.0"
 proc-macro2 = "1.0.107"
@@ -85,7 +85,7 @@ stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "dff72
 stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "dff72ff515a396952ecca2375547f759a0e97b2c" }
 strum = "0.28.0"
 syn = "3.0.10"
-syn-cfg-attr = "0.4.0"
+syn-cfg-attr = "0.5.0"
 thiserror = "2.0.21"
 unic-langid = "0.9.6"
 wasm-bindgen = "0.2.130"
