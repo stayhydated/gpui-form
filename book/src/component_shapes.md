@@ -80,10 +80,29 @@ localizer, call `i18n.localize_message(&message)` and
 `MyType::localize_label(&i18n)`. Import `FluentLocalizerExt` for a generic
 localizer and `FluentLabel` for type labels.
 
-Nested infinite-select payload types must implement `Default`. Use
-`InfiniteSelect::<_>.searchable(true)` for search or
-`InfiniteSelect::<_>.from(InfiniteSelectOptions::new(true, Some(3)))` for
-search plus a maximum depth.
+Nested infinite-select payload types must implement `Default`. Every variant
+needs a selection path. Keys default to variant names. To keep a stable key
+across renames, set `#[tuple_enum(key = "stable-name")]` on the variant. Choose
+a nonempty key unique among siblings.
+
+The `searchable(true)` option displays a search field at each level. The default
+`Vec` delegate leaves the choices unchanged when you type. To filter by
+localized title, use GPUI Kit's `SearchableVec` as the second type argument.
+
+```rust,ignore
+use gpui_form_component::infinite_select::{InfiniteSelect, InfiniteSelectItem};
+use gpui_kit::component::select::SearchableVec;
+
+type LocationChoices = SearchableVec<InfiniteSelectItem<Country>>;
+
+// Inside the form struct
+#[gpui_form(component(InfiniteSelect::<_, LocationChoices>.searchable(true)))]
+location: Country,
+```
+
+To limit the number of levels as well, replace `.searchable(true)` with
+`.from(InfiniteSelectOptions::new(true, Some(3)))` from the same
+`infinite_select` module.
 
 ### Migrate localization calls to 0.8
 

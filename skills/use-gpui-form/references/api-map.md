@@ -128,8 +128,11 @@ Prototyping-only helper names use the shape's field suffix.
 | Cascading enum tree | `gpui_form_component::infinite_select::InfiniteSelect::<_>` |
 
 Select values normally derive `SelectItem` and `EnumIter`. Cascading enum trees
-derive `InfiniteSelect` and implement `Clone + Default + PartialEq + 'static`;
-nested payloads also implement `Default`.
+derive `InfiniteSelect` and implement `Clone + Default + PartialEq + 'static`.
+Nested payloads also implement `Default`. Every variant needs a selection
+path. Custom `#[tuple_enum(key = "...")]` keys must be nonempty and unique
+among siblings. For filtering, use `SearchableVec<InfiniteSelectItem<T>>`
+as the second type argument to `InfiniteSelect` and enable `.searchable(true)`.
 
 Configure one field through a shape builder:
 
