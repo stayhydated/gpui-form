@@ -9,8 +9,8 @@ pub trait InfiniteSelectValue: Sized + Clone + Default + PartialEq + 'static {
 
     /// Returns a stable key for this variant.
     ///
-    /// The derived implementation currently mirrors `variant_name()`, which is
-    /// stable across enum reordering and suitable for persisted paths.
+    /// The derive uses the variant name unless overridden by `#[tuple_enum(key = "...")]`.
+    /// Keys must be nonempty and unique among siblings. An empty path represents no selection.
     fn variant_key(&self) -> &'static str;
 
     /// Returns the localized label for this specific variant.
@@ -28,6 +28,36 @@ pub trait InfiniteSelectValue: Sized + Clone + Default + PartialEq + 'static {
 
     /// Returns the localized labels of the children for this specific variant.
     fn child_variant_labels(&self, cx: &impl std::borrow::Borrow<App>) -> Vec<SharedString>;
+
+    /// Returns selectable values wrapped in their ancestors, starting at zero
+    /// for immediate children. The derive follows the active branch recursively.
+    /// The default covers children and grandchildren. For deeper trees, manual
+    /// implementations must override both this method and
+    /// [Self::child_variant_labels_at_depth].
+    fn child_values_at_depth(&self, depth: usize) -> Vec<Self> {
+        match depth {
+            0 => (0..self.child_variant_keys().len())
+                .filter_map(|index| self.set_child_by_index(index))
+                .collect(),
+            1 => (0..self.inner_child_variant_keys().len())
+                .filter_map(|index| self.inner_set_child_by_index(index))
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Returns localized option labels in the same order as [Self::child_values_at_depth].
+    fn child_variant_labels_at_depth(
+        &self,
+        depth: usize,
+        cx: &impl std::borrow::Borrow<App>,
+    ) -> Vec<SharedString> {
+        match depth {
+            0 => self.child_variant_labels(cx),
+            1 => self.inner_child_variant_labels(cx),
+            _ => Vec::new(),
+        }
+    }
 
     /// Creates a new instance with the child at the given index.
     /// Returns None if the variant doesn't have children or the index is out of bounds.

@@ -125,6 +125,12 @@ impl_form_component_shape!(
     gpui_form_runtime::shape::DirectValueStorage
 );
 
+// A leading minus is an editing prefix for parsers that accept negative
+// numbers. Value binding still requires the actual text to parse.
+pub(crate) fn accepts_edit<T: FromStr>(value: &str) -> bool {
+    value.parse::<T>().is_ok() || (value == "-" && "-1".parse::<T>().is_ok())
+}
+
 component_shape! {
     /// Form component for a `gpui_kit::component::input::Input` backed by `InputState`.
     ///
@@ -136,7 +142,7 @@ component_shape! {
     {
         state = InputState;
         new = |window, cx| InputState::new(window, cx)
-            .validate(|value, _| value.parse::<T>().is_ok());
+            .validate(|value, _| accepts_edit::<T>(value));
         component = gpui_kit::component::input::Input;
         value = T;
         field_suffix = "input";
@@ -245,6 +251,15 @@ mod tests {
             + GpuiFormComponentShapePolicy<ValueStoragePolicy = DirectValueStorage>
             + GpuiComponentValueBinding<Value, Event = InputEvent>,
     {
+    }
+
+    #[test]
+    fn editing_prefixes_respect_the_parser() {
+        assert!(super::accepts_edit::<f64>("-"));
+        assert!(!super::accepts_edit::<u32>("-"));
+        assert!(!super::accepts_edit::<i32>("--"));
+        assert!(!super::accepts_edit::<i8>("-129"));
+        assert!(super::accepts_edit::<String>("-"));
     }
 
     #[test]

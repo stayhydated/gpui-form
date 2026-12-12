@@ -12,17 +12,15 @@ where
     T: InfiniteSelectValue,
     D: SelectDelegate<Item = InfiniteSelectItem<T>> + From<Vec<InfiniteSelectItem<T>>> + 'static,
 {
-    let mut current_value = parent.clone();
     let mut selects = Vec::new();
 
     for level in 0..max_depth.saturating_sub(1) {
-        let items = child_items_for_level(&current_value, level, cx);
+        let items = child_items_for_level(parent, level, cx);
         if items.is_empty() {
             break;
         }
 
         let selected_row = path.get(level + 1).unwrap_or(0).min(items.len() - 1);
-        current_value = items[selected_row].get_value().clone();
         let child_select = cx.new(|cx| {
             build_select_state::<T, D>(items, Some(selected_row), searchable, window, cx)
         });
@@ -80,33 +78,11 @@ fn child_items_for_level<T: InfiniteSelectValue>(
     level: usize,
     cx: &impl std::borrow::Borrow<App>,
 ) -> Vec<InfiniteSelectItem<T>> {
-    let (has_more, child_labels) = if level == 0 {
-        (
-            current_value.has_inner(),
-            current_value.child_variant_labels(cx),
-        )
-    } else {
-        (
-            current_value.inner_has_inner(),
-            current_value.inner_child_variant_labels(cx),
-        )
-    };
-
-    if !has_more || child_labels.is_empty() {
-        return Vec::new();
-    }
-
-    child_labels
+    current_value
+        .child_values_at_depth(level)
         .into_iter()
-        .enumerate()
-        .filter_map(|(index, title)| {
-            let value = if level == 0 {
-                current_value.set_child_by_index(index)
-            } else {
-                current_value.inner_set_child_by_index(index)
-            };
-            value.map(|value| InfiniteSelectItem::new(value, title))
-        })
+        .zip(current_value.child_variant_labels_at_depth(level, cx))
+        .map(|(value, title)| InfiniteSelectItem::new(value, title))
         .collect()
 }
 
@@ -144,13 +120,6 @@ pub(super) fn selected_index(row: usize) -> Option<IndexPath> {
 pub(super) fn first_changed_depth(
     previous: &InfiniteSelectPath,
     next: &InfiniteSelectPath,
-) -> usize {
-    let max_depth = previous.len().max(next.len());
-    for depth in 0..max_depth {
-        if previous.get(depth) != next.get(depth) {
-            return depth;
-        }
-    }
-
-    max_depth.saturating_sub(1)
+) -> Option<usize> {
+    (0..previous.len().max(next.len())).find(|&depth| previous.get(depth) != next.get(depth))
 }

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use syn::{DeriveInput, Ident, Type};
 
 #[derive(FromVariant)]
-#[darling(attributes(tuple_enum))]
+#[darling(attributes(tuple_enum), and_then = Self::validate)]
 struct VariantArgs {
     ident: Ident,
     fields: darling::ast::Fields<syn::Field>,
@@ -14,6 +14,24 @@ struct VariantArgs {
     skip: bool,
     #[darling(default)]
     key: Option<String>,
+}
+
+impl VariantArgs {
+    fn validate(self) -> darling::Result<Self> {
+        if self.skip {
+            return Err(darling::Error::custom(
+                "remove `tuple_enum(skip)` because InfiniteSelect requires a selection path for every variant",
+            )
+            .with_span(&self.ident));
+        }
+        if self.key.as_deref() == Some("") {
+            return Err(darling::Error::custom(
+                "infinite-select keys must be nonempty because the empty path represents no selection",
+            )
+            .with_span(&self.ident));
+        }
+        Ok(self)
+    }
 }
 
 #[derive(FromDeriveInput)]
@@ -187,7 +205,6 @@ pub fn from(input: TokenStream) -> TokenStream {
     let variants: Result<Vec<VariantInfo>, syn::Error> = match &args.data {
         darling::ast::Data::Enum(variants) => variants
             .iter()
-            .filter(|variant| !variant.skip)
             .map(|variant| {
                 let (inner_type, field_name) = match &variant.fields.style {
                     darling::ast::Style::Tuple => {
@@ -433,6 +450,28 @@ pub fn from(input: TokenStream) -> TokenStream {
         },
     );
 
+    let child_values_at_depth_arms = map_variant_arms(
+        &variants,
+        |variant| {
+            let pattern = variant.ignore_pattern();
+            quote! { #pattern => vec![], }
+        },
+        |variant, inner_type| {
+            let pattern = variant.binding_pattern();
+            let constructor = variant.constructor(quote! { child });
+            quote! {
+                #pattern => {
+                    let children = if depth == 0 {
+                        <#inner_type as #runtime_crate::infinite_select::InfiniteSelectValue>::variants()
+                    } else {
+                        inner.child_values_at_depth(depth - 1)
+                    };
+                    children.into_iter().map(|child| #constructor).collect()
+                }
+            }
+        },
+    );
+
     let inner_child_variant_label_arms = map_variant_arms(
         &variants,
         |variant| {
@@ -441,7 +480,7 @@ pub fn from(input: TokenStream) -> TokenStream {
         },
         |variant, _| {
             let pattern = variant.binding_pattern();
-            quote! { #pattern => inner.child_variant_labels(cx), }
+            quote! { #pattern => inner.child_variant_labels_at_depth(depth - 1, cx), }
         },
     );
 
@@ -841,6 +880,23 @@ pub fn from(input: TokenStream) -> TokenStream {
                 &self,
                 cx: &impl std::borrow::Borrow<gpui_kit::App>,
             ) -> Vec<gpui_kit::SharedString> {
+                self.child_variant_labels_at_depth(1, cx)
+            }
+
+            fn child_values_at_depth(&self, depth: usize) -> Vec<Self> {
+                match self {
+                    #(#child_values_at_depth_arms)*
+                }
+            }
+
+            fn child_variant_labels_at_depth(
+                &self,
+                depth: usize,
+                cx: &impl std::borrow::Borrow<gpui_kit::App>,
+            ) -> Vec<gpui_kit::SharedString> {
+                if depth == 0 {
+                    return self.child_variant_labels(cx);
+                }
                 match self {
                     #(#inner_child_variant_label_arms)*
                 }
@@ -964,9 +1020,37 @@ mod tests {
     }
 
     #[test]
+    fn empty_variant_key_conflicts_with_the_empty_path() {
+        let variant: syn::Variant = syn::parse_quote!(
+            #[tuple_enum(key = "")]
+            Missing
+        );
+        let error = VariantArgs::from_variant(&variant)
+            .err()
+            .expect("empty key must fail");
+        assert!(error.to_string().contains("keys must be nonempty"));
+    }
+
+    #[test]
+    fn skipped_variant_has_no_selection_path() {
+        let variant: syn::Variant = syn::parse_quote!(
+            #[tuple_enum(skip)]
+            Hidden
+        );
+        let error = VariantArgs::from_variant(&variant)
+            .err()
+            .expect("skipped variant must fail");
+        assert!(
+            error
+                .to_string()
+                .contains("selection path for every variant")
+        );
+    }
+
+    #[test]
     fn variant_args_parse_custom_key() {
         let variant: syn::Variant = syn::parse_quote!(
-            #[tuple_enum(key = "docs/reference")]
+            #[tuple_enum(key = "docs/reference", skip = false)]
             Docs
         );
 

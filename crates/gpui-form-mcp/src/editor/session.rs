@@ -84,14 +84,7 @@ impl<Holder> EditSessions<Holder> {
     }
 
     pub(crate) fn get(&mut self, session_id: &str) -> Result<&EditSession<Holder>, McpToolError> {
-        let now = Instant::now();
-        self.expire_idle_sessions(now);
-        let session = self
-            .sessions
-            .get_mut(session_id)
-            .ok_or_else(|| McpToolError::invalid_field_value("session_id", session_id))?;
-        session.last_accessed_at = now;
-        Ok(session)
+        Ok(self.get_mut(session_id)?)
     }
 
     pub(crate) fn get_mut(
@@ -117,6 +110,7 @@ impl<Holder> EditSessions<Holder> {
     }
 
     pub(crate) fn close_all(&mut self) -> Vec<String> {
+        self.expire_idle_sessions(Instant::now());
         std::mem::take(&mut self.sessions).into_keys().collect()
     }
 
@@ -196,6 +190,20 @@ mod tests {
         let opened = sessions.open(13, BTreeSet::new(), Map::new());
         assert_eq!(opened.session_id, "13");
         assert_eq!(sessions.get("13").unwrap().holder, 13);
+    }
+
+    #[test]
+    fn close_all_reports_only_active_sessions() {
+        let mut sessions = sessions_without_timeout();
+        let timeout = Duration::from_secs(60);
+        sessions.options = sessions.options.with_session_idle_timeout(timeout);
+        sessions.sessions.get_mut("10").unwrap().last_accessed_at = Instant::now() - timeout;
+
+        assert_eq!(
+            sessions.close_all(),
+            ["1", "11", "12", "2", "3", "4", "5", "6", "7", "8", "9"],
+        );
+        assert!(sessions.sessions.is_empty());
     }
 
     #[test]

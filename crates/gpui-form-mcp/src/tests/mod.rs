@@ -60,6 +60,22 @@ impl super::McpForm for Booking {
     }
 }
 
+impl super::McpEditableForm for Booking {
+    fn decode_field(
+        holder: &mut Self::ValueHolder,
+        field: &str,
+        value: super::McpAny,
+    ) -> Result<(), super::McpToolError> {
+        use super::McpToolValue as _;
+        if field != "available_on" {
+            return Err(super::McpToolError::decode(field, "unknown booking field"));
+        }
+        holder.available_on = String::from_tool_value(field, value.into_value())?;
+        Ok(())
+    }
+}
+
+#[derive(Clone, Default)]
 pub(super) struct BookingHolder {
     pub(super) available_on: String,
 }

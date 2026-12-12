@@ -520,8 +520,90 @@ fn selection_updates_preserve_paths_and_event_payloads(cx: &mut gpui_kit::TestAp
         assert_eq!(children[0].read(cx).selected_index(cx).unwrap().row, 1);
         assert_eq!(children[1].read(cx).selected_index(cx).unwrap().row, 0);
     });
+
+    // Confirming Canada resets Quebec to Ontario. A second confirmation is a no-op.
+    for (previous, expected_depth) in [("Canada/Quebec/Montreal", 1), ("Canada/Ontario/Toronto", 0)]
+    {
+        visual.update(|_, cx| {
+            let master = state.read(cx).master_select();
+            master.update(cx, |select, cx| {
+                cx.emit(SelectEvent::<Vec<InfiniteSelectItem<Country>>>::Confirm(
+                    select.selected_value().cloned(),
+                ));
+            });
+        });
+        let event = events.borrow_mut().pop().unwrap();
+        assert_eq!(event.previous_key_path().to_string(), previous);
+        assert_eq!(event.key_path().to_string(), "Canada/Ontario/Toronto");
+        assert_eq!(event.changed_depth(), expected_depth);
+    }
     drop(subscription);
     drop(state);
     drop(visual);
     cx.run_until_parked();
+}
+
+#[derive(Clone, Debug, Default, InfiniteSelect, PartialEq)]
+enum Destination {
+    #[default]
+    Local,
+    Abroad(Country),
+}
+
+#[test]
+fn deep_paths_resolve_the_city_and_stop_at_the_leaf() {
+    let expected = Destination::Abroad(Country::Canada {
+        province: CanadaProvince::Ontario(OntarioCity::Ottawa),
+    });
+    let path = InfiniteSelectPath::with_indices(vec![1, 1, 0, 1]);
+    assert_eq!(build_from_path::<Destination>(&path).unwrap(), expected);
+    let keys = "Abroad/Canada/Ontario/Ottawa".parse().unwrap();
+    assert_eq!(build_from_key_path::<Destination>(&keys).unwrap(), expected);
+
+    let invalid = InfiniteSelectPath::with_indices(vec![1, 1, 0, 2]);
+    let error = build_from_path::<Destination>(&invalid).unwrap_err();
+    assert_eq!(error.depth(), 3);
+    assert_eq!(
+        error.reason(),
+        &InfiniteSelectPathErrorReason::InvalidIndex { option_count: 2 }
+    );
+
+    let invalid_key = "Abroad/Canada/Ontario/Montreal".parse().unwrap();
+    let error = build_from_key_path::<Destination>(&invalid_key).unwrap_err();
+    assert_eq!(error.depth(), 3);
+    assert_eq!(
+        error.reason(),
+        &InfiniteSelectPathErrorReason::UnknownKey {
+            available_keys: vec!["Toronto".into(), "Ottawa".into()],
+        }
+    );
+
+    let extra = InfiniteSelectPath::with_indices(vec![1, 1, 0, 1, 0]);
+    let error = build_from_path::<Destination>(&extra).unwrap_err();
+    assert_eq!(error.depth(), 4);
+    assert_eq!(
+        error.reason(),
+        &InfiniteSelectPathErrorReason::MissingSelectionOptions
+    );
+}
+
+#[gpui_kit::test]
+fn deep_select_uses_city_values_in_the_fourth_dropdown(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_form_component::infinite_select::InfiniteSelectState;
+    use gpui_kit::{AppContext as _, Empty, VisualTestContext};
+
+    cx.update(gpui_kit::component::init);
+    let window = cx.add_window(|_, _| Empty);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        let value = Destination::Abroad(Country::Usa(UsaState::Texas(TexasCity::Austin)));
+        assert_eq!(
+            value.child_variant_labels_at_depth(2, cx)[2].as_ref(),
+            "Austin"
+        );
+        let state = cx.new(|cx| InfiniteSelectState::<Destination>::new(value.clone(), window, cx));
+        let children = state.read(cx).child_selects();
+        assert_eq!(children.len(), 3);
+        assert_eq!(children[2].read(cx).selected_value(), Some(&value));
+    });
 }

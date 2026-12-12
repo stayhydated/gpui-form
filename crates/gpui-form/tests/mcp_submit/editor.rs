@@ -714,6 +714,25 @@ fn editor_options_expire_idle_sessions_before_next_operation() {
 }
 
 #[test]
+fn close_all_excludes_sessions_that_expired_after_open() {
+    let mut server = test_server();
+    form::<PlainRequest>(&mut server)
+        .editor_with_options(
+            McpFormEditorOptions::default().with_session_idle_timeout(Duration::ZERO),
+        )
+        .expect("editor tools should register");
+    let tools = editor_tool_names(PlainRequest::descriptor());
+    let opened = server.call_tool(&tools.open, Some(json!({})));
+    assert_eq!(opened.is_error, Some(false));
+
+    let closed = server.call_tool(&tools.close_all, Some(json!({})));
+    assert_eq!(closed.is_error, Some(false));
+    let summary = closed.structured_content.expect("close summary");
+    assert_eq!(summary["closed_count"], 0);
+    assert_eq!(summary["session_ids"], json!([]));
+}
+
+#[test]
 fn editor_bulk_patch_rejects_invalid_values_without_partial_mutation() {
     let mut server = test_server();
     form::<PlainRequest>(&mut server)
@@ -778,4 +797,85 @@ fn editor_bulk_patch_rejects_invalid_values_without_partial_mutation() {
             "field": "unknown"
         })
     );
+}
+
+fn next_sequence() -> u32 {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+#[derive(Clone, Debug, GpuiForm)]
+#[gpui_form(mcp)]
+pub struct NumberedDraft {
+    #[gpui_form(hidden)]
+    title: String,
+    #[gpui_form(hidden(default = next_sequence()))]
+    sequence: u32,
+}
+
+#[test]
+fn editor_merge_keeps_generated_defaults_until_a_reset() {
+    let mut server = test_server();
+    form::<NumberedDraft>(&mut server)
+        .model_with_editor(|request| {
+            Ok::<ObjectResponse, String>(object_response(json!({
+                "title": request.title, "sequence": request.sequence
+            })))
+        })
+        .unwrap();
+
+    let tools = editor_tool_names(NumberedDraft::descriptor());
+    let call = |tool: &str, args| {
+        let result = server.call_tool(tool, Some(args));
+        assert_eq!(result.is_error, Some(false), "{tool}: {result:?}");
+        result.structured_content.unwrap()
+    };
+    let opened = call(&tools.open, json!({"values": {"title": "Draft"}}));
+    let id = &opened["session_id"];
+    let submit = || {
+        call(
+            &tools.submit,
+            json!({"session_id": id, "close_on_success": false}),
+        )
+    };
+    let initial = submit();
+    let rejected = server.call_tool(
+        &tools.patch,
+        Some(json!({"session_id": id, "values": {"sequence": 0, "unknown": true}})),
+    );
+    assert_eq!(rejected.is_error, Some(true));
+    assert_eq!(submit(), initial);
+
+    let patched = call(
+        &tools.patch,
+        json!({"session_id": id, "values": {"title": "Edited"}}),
+    );
+    assert_eq!(patched["present_fields"], json!(["title"]));
+    assert_eq!(patched["revision"], 1);
+    assert_eq!(
+        submit(),
+        json!({"title": "Edited", "sequence": initial["sequence"]})
+    );
+
+    call(
+        &tools.patch,
+        json!({"session_id": id, "values": {"sequence": 0}}),
+    );
+    assert_eq!(submit()["sequence"], 0);
+    call(
+        &tools.patch,
+        json!({"session_id": id, "clear": ["sequence"]}),
+    );
+    let cleared = submit();
+    assert_eq!(cleared["title"], "Edited");
+    assert_ne!(cleared["sequence"], 0);
+
+    call(
+        &tools.patch,
+        json!({"session_id": id, "replace": true, "values": {"title": "New"}}),
+    );
+    let replaced = submit();
+    assert_eq!(replaced["title"], "New");
+    assert_ne!(replaced["sequence"], cleared["sequence"]);
 }

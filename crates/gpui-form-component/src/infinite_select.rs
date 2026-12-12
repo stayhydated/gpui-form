@@ -97,7 +97,7 @@ impl<T: InfiniteSelectValue> InfiniteSelectEvent<T> {
         &self.key_path
     }
 
-    /// Returns the first depth that changed for this selection event.
+    /// Returns the first depth that changed, or the confirmed level if the path stayed the same.
     pub fn changed_depth(&self) -> usize {
         self.changed_depth
     }
@@ -462,11 +462,7 @@ where
             return;
         };
 
-        let changed_depth = self
-            .select_depth(this)
-            .or_else(|| Some(first_changed_depth(&self.path, &selected.selection_path())));
-
-        self.apply_selection(selected.clone(), changed_depth, true, window, cx);
+        self.apply_selection(selected.clone(), self.select_depth(this), true, window, cx);
     }
 
     fn select_depth(&self, this: &Entity<SelectState<D>>) -> Option<usize> {
@@ -483,15 +479,13 @@ where
     fn apply_selection(
         &mut self,
         value: T,
-        changed_depth: Option<usize>,
+        confirmed_depth: Option<usize>,
         emit: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let new_path = path_from_value(&value);
         let new_key_path = key_path_from_value(&value);
-        let changed_depth =
-            changed_depth.unwrap_or_else(|| first_changed_depth(&self.path, &new_path));
 
         let previous_value = std::mem::replace(&mut self.value, value);
         let previous_path = std::mem::replace(&mut self.path, new_path);
@@ -499,6 +493,9 @@ where
         self.sync_master_select(window, cx);
         self.rebuild_child_selects(window, cx);
         if emit {
+            let changed_depth = first_changed_depth(&previous_path, &self.path)
+                .or(confirmed_depth)
+                .unwrap_or_else(|| self.path.len().saturating_sub(1));
             cx.emit(InfiniteSelectEvent {
                 previous_value,
                 previous_path,

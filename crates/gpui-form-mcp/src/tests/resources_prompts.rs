@@ -1,6 +1,6 @@
 use super::*;
 use crate::McpForm as _;
-use crate::prompts::{McpFormPromptKind, form_prompt_text};
+use crate::prompts::{McpFormPromptKind, form_prompt_result, form_prompt_text};
 
 #[test]
 fn form_resources_describe_generated_form() {
@@ -66,6 +66,9 @@ fn form_prompt_templates_describe_generated_form_workflows() {
     );
 
     let mut server = McpServer::new("example-form-server".to_string(), "9.9.9");
+    form::<Booking>(&mut server)
+        .holder_with_editor(|_| Ok::<_, String>(crate::McpObject::empty()))
+        .unwrap();
     crate::register_form_prompt_templates::<Booking>(&mut server)
         .expect("prompt templates should register");
 
@@ -83,7 +86,7 @@ fn form_prompt_templates_describe_generated_form_workflows() {
     assert_eq!(fill.title.as_deref(), Some("Fill Reserve booking"));
     assert_eq!(
         fill.description.as_deref(),
-        Some("Draft valid direct-submit arguments for Reserve booking.")
+        Some("Draft valid field values for Reserve booking.")
     );
     assert_eq!(
         fill.arguments
@@ -93,14 +96,21 @@ fn form_prompt_templates_describe_generated_form_workflows() {
         "goal"
     );
 
-    let repair_text = form_prompt_text(
-        descriptor,
-        McpFormPromptKind::Repair,
+    let submit = form_prompt_text(&server, descriptor, McpFormPromptKind::Submit);
+    assert!(submit.contains("`reserve_booking`"));
+    assert!(submit.contains("reserve_booking_edit_submit"));
+    let repair = form_prompt_result(
+        None,
+        form_prompt_text(&server, descriptor, McpFormPromptKind::Repair),
         Some(serde_json::Map::from_iter([(
             "validation_issues".to_string(),
             serde_json::json!([{ "field": "available_on", "message": "required" }]),
         )])),
     );
+    let crate::ContentBlock::Text(content) = &repair.messages[0].content else {
+        panic!("expected text prompt");
+    };
+    let repair_text = &content.text;
     assert!(repair_text.contains("gpui-form://forms/reserve_booking/descriptor"));
     assert!(repair_text.contains("reserve_booking_edit_patch"));
     assert!(repair_text.contains("Caller-provided context"));
@@ -112,6 +122,10 @@ fn prompt_first_registration_reuses_form_resources_for_tools() {
 
     crate::register_form_prompt_templates::<Booking>(&mut server)
         .expect("prompt templates should register");
+    let text = form_prompt_text(&server, Booking::descriptor(), McpFormPromptKind::Submit);
+    assert!(text.contains("tools/list"));
+    assert!(!text.contains("`reserve_booking`"));
+    assert!(!text.contains("reserve_booking_edit_"));
     form::<Booking>(&mut server)
         .holder(|holder| {
             Ok::<_, String>(BookingResponse {
@@ -123,4 +137,56 @@ fn prompt_first_registration_reuses_form_resources_for_tools() {
     assert_eq!(server.resource_count(), 3);
     assert_eq!(server.prompt_count(), 3);
     assert!(server.contains_tool("reserve_booking"));
+}
+
+#[test]
+fn editor_only_prompts_guide_validation_without_submission() {
+    let mut server = McpServer::new("editor-only", "1.0.0");
+    crate::register_editor::<Booking>(&mut server).unwrap();
+    crate::register_form_prompt_templates::<Booking>(&mut server).unwrap();
+    assert!(!server.contains_tool("reserve_booking"));
+    assert!(!server.contains_tool("reserve_booking_edit_submit"));
+    for prompt in server.list_prompts() {
+        let description = prompt.description.unwrap();
+        assert!(!description.contains("direct"));
+        assert!(!description.contains("edit-session submit"));
+    }
+
+    let descriptor = Booking::descriptor();
+    for kind in [
+        McpFormPromptKind::Fill,
+        McpFormPromptKind::Repair,
+        McpFormPromptKind::Submit,
+    ] {
+        let text = form_prompt_text(&server, descriptor, kind);
+        assert!(!text.contains("`reserve_booking`"), "{text}");
+        assert!(!text.contains("reserve_booking_edit_submit"), "{text}");
+        assert!(text.contains("reserve_booking_edit_patch"), "{text}");
+    }
+    let submit = form_prompt_text(&server, descriptor, McpFormPromptKind::Submit);
+    assert!(submit.contains("reserve_booking_edit_validate"));
+    assert!(submit.contains("return the values for review"));
+}
+
+#[test]
+fn direct_submission_does_not_imply_edit_or_edit_submit_tools() {
+    let mut server = McpServer::new("direct", "1.0.0");
+    form::<Booking>(&mut server)
+        .holder(|_| Ok::<_, String>(crate::McpObject::empty()))
+        .unwrap();
+    let descriptor = Booking::descriptor();
+    for kind in [
+        McpFormPromptKind::Fill,
+        McpFormPromptKind::Repair,
+        McpFormPromptKind::Submit,
+    ] {
+        let text = form_prompt_text(&server, descriptor, kind);
+        assert!(text.contains("`reserve_booking`"));
+        assert!(!text.contains("reserve_booking_edit_"));
+    }
+    crate::register_editor::<Booking>(&mut server).unwrap();
+    let text = form_prompt_text(&server, descriptor, McpFormPromptKind::Submit);
+    assert!(text.contains("`reserve_booking`"));
+    assert!(text.contains("reserve_booking_edit_validate"));
+    assert!(!text.contains("reserve_booking_edit_submit"));
 }

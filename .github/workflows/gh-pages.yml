@@ -16,12 +16,14 @@ concurrency:
 
 jobs:
   deploy:
-    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@c6c6f2298fab7681ee4200343d881fdbd614259a
+    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@dff72ff515a396952ecca2375547f759a0e97b2c
     with:
       build-command: |
         env -u RUSTC_WRAPPER cargo xtask build gpui-demo
         cargo xtask build book
         cargo xtask build llms-txt
         cargo xtask build web
+      dioxus-cli-version: "0.7.12"
+      trunk-version: "0.22.2"
       install-trunk: true
       install-nightly: true

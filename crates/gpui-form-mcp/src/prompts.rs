@@ -7,11 +7,11 @@ use crate::*;
 /// MCP prompt template names generated for one form descriptor.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct McpFormPromptNames {
-    /// Prompt for drafting a complete direct-submit argument object.
+    /// Prompt for drafting a form's field values.
     pub fill: String,
     /// Prompt for repairing invalid arguments or an edit-session patch.
     pub repair: String,
-    /// Prompt for choosing direct submit versus edit-session submit.
+    /// Prompt for reviewing the available submission workflow.
     pub submit: String,
 }
 
@@ -50,15 +50,12 @@ pub fn form_prompt_names(descriptor: McpFormDescriptor) -> McpFormPromptNames {
     }
 }
 
-/// Build the JSON value served by a form's descriptor resource.
-///
-/// The descriptor includes resource links, form/tool metadata, field labels,
-/// descriptions, examples, required/default/storage metadata, component MCP
 /// Register generated fill, repair, and submit prompt templates for one form.
 ///
 /// Prompt templates are opt-in and reference the generated descriptor, schema,
 /// and examples resources. This helper registers those resources first if they
-/// are not already present.
+/// are not already present. Register tools first for tool-specific guidance.
+/// Templates registered before tools direct clients to discover available tools.
 pub fn register_form_prompt_templates<Form>(server: &mut McpServer) -> Result<(), McpToolError>
 where
     Form: McpForm,
@@ -86,7 +83,7 @@ pub(crate) fn form_prompt_specs(
         form_prompt_spec(
             names.fill,
             format!("Fill {title}"),
-            format!("Draft valid direct-submit arguments for {title}."),
+            format!("Draft valid field values for {title}."),
             vec![optional_prompt_argument(
                 "goal",
                 "Optional user goal or context for filling the form.",
@@ -101,23 +98,20 @@ pub(crate) fn form_prompt_specs(
             vec![
                 optional_prompt_argument(
                     "validation_issues",
-                    "Validation issue details from the last failed submit or edit validation.",
+                    "Validation issues from the last attempt.",
                 ),
-                optional_prompt_argument(
-                    "current_values",
-                    "Current direct-submit arguments or edit-session values.",
-                ),
+                optional_prompt_argument("current_values", "Current form values."),
             ],
             descriptor,
             McpFormPromptKind::Repair,
         )?,
         form_prompt_spec(
             names.submit,
-            format!("Submit {title}"),
-            format!("Choose a direct submit or edit-session submit path for {title}."),
+            format!("Review submission options for {title}"),
+            format!("Check available tools and prepare {title} for submission."),
             vec![optional_prompt_argument(
                 "workflow",
-                "Optional workflow notes, such as direct submit or edit-session submit.",
+                "Optional notes about the desired workflow.",
             )],
             descriptor,
             McpFormPromptKind::Submit,
@@ -161,10 +155,14 @@ pub(crate) fn register_form_prompt_specs(
     specs: Vec<McpFormPromptSpec>,
 ) -> Result<(), McpToolError> {
     for spec in specs {
-        let descriptor = spec.descriptor;
-        let kind = spec.kind;
+        let text = form_prompt_text(server, spec.descriptor, spec.kind);
+        let description = spec
+            .definition
+            .title
+            .as_ref()
+            .map(|title| format!("{title}."));
         server.add_prompt(spec.definition, move |arguments| {
-            form_prompt_result(descriptor, kind, arguments)
+            form_prompt_result(description.clone(), text.clone(), arguments)
         })?;
     }
     Ok(())
@@ -182,68 +180,81 @@ pub(crate) fn ensure_prompt_specs_available(
     Ok(())
 }
 
-pub(crate) fn form_prompt_result(
-    descriptor: McpFormDescriptor,
-    kind: McpFormPromptKind,
-    arguments: Option<Map<String, Value>>,
-) -> McpPromptResult {
-    let description = match kind {
-        McpFormPromptKind::Fill => format!("Fill {}.", descriptor.title()),
-        McpFormPromptKind::Repair => format!("Repair {}.", descriptor.title()),
-        McpFormPromptKind::Submit => format!("Submit {}.", descriptor.title()),
-    };
-    component_shape_mcp::text_prompt_result(
-        Some(description),
-        form_prompt_text(descriptor, kind, arguments),
-    )
-}
-
 pub(crate) fn form_prompt_text(
+    server: &McpServer,
     descriptor: McpFormDescriptor,
     kind: McpFormPromptKind,
-    arguments: Option<Map<String, Value>>,
 ) -> String {
     let resources = form_resource_uris(descriptor);
     let names = editor_tool_names(descriptor);
+    let form_name = descriptor.form_name();
+    let tool_name = descriptor.tool_name();
+    let direct = server.contains_tool(&tool_name);
+    let editor = [&names.open, &names.patch, &names.validate]
+        .iter()
+        .all(|name| server.contains_tool(name));
+    let edit_submit = editor && server.contains_tool(&names.submit);
     let mut text = match kind {
         McpFormPromptKind::Fill => format!(
-            "Fill the gpui-form `{form_name}` for MCP tool `{tool_name}`.\n\
-             Read `{descriptor_uri}` for field labels, descriptions, examples, validation rules, and per-field schemas.\n\
-             Read `{schema_uri}` for the direct-submit JSON Schema and `{examples_uri}` for example values.\n\
-             Return a JSON object that can be used as `arguments` for `{tool_name}`.",
-            form_name = descriptor.form_name(),
-            tool_name = descriptor.tool_name(),
-            descriptor_uri = resources.descriptor,
-            schema_uri = resources.schema,
-            examples_uri = resources.examples,
+            "Fill the gpui-form `{form_name}`.\n\
+             Read `{}` for field labels, descriptions, validation rules, and per-field schemas.\n\
+             Read `{}` for the JSON Schema and `{}` for example values.",
+            resources.descriptor, resources.schema, resources.examples,
         ),
         McpFormPromptKind::Repair => format!(
-            "Repair invalid values for gpui-form `{form_name}` and MCP tool `{tool_name}`.\n\
-             Use `{descriptor_uri}` for field metadata and validation rules, and `{schema_uri}` for the expected argument shape.\n\
-             If editing an open session, return a minimal patch with `values` and optional `clear` entries for `{patch_tool}`.\n\
-             If submitting directly, return a corrected `arguments` object for `{tool_name}`.",
-            form_name = descriptor.form_name(),
-            tool_name = descriptor.tool_name(),
-            descriptor_uri = resources.descriptor,
-            schema_uri = resources.schema,
-            patch_tool = names.patch,
+            "Repair invalid values for gpui-form `{form_name}`.\n\
+             Use `{}` for field metadata and validation rules, and `{}` for the expected argument shape.",
+            resources.descriptor, resources.schema,
         ),
         McpFormPromptKind::Submit => format!(
-            "Submit gpui-form `{form_name}` through MCP.\n\
-             Use direct tool `{tool_name}` when all required arguments are ready.\n\
-             When iterative repair is useful and editor tools are registered, use `{open_tool}`, `{patch_tool}`, `{validate_tool}`, and `{submit_tool}`.\n\
-             Use `{descriptor_uri}` and `{schema_uri}` to inspect field metadata and the direct-submit schema before calling tools.",
-            form_name = descriptor.form_name(),
-            tool_name = descriptor.tool_name(),
-            open_tool = names.open,
-            patch_tool = names.patch,
-            validate_tool = names.validate,
-            submit_tool = names.submit,
-            descriptor_uri = resources.descriptor,
-            schema_uri = resources.schema,
+            "Prepare gpui-form `{form_name}` for submission.\n\
+             Use `{}` and `{}` to inspect field metadata and the schema before calling tools.",
+            resources.descriptor, resources.schema,
         ),
     };
 
+    if direct {
+        text.push_str(&match kind {
+            McpFormPromptKind::Fill | McpFormPromptKind::Repair => {
+                format!(
+                    "\nFor direct submission, return a valid `arguments` object for `{tool_name}`."
+                )
+            },
+            McpFormPromptKind::Submit => {
+                format!("\nUse direct tool `{tool_name}` when all required arguments are ready.")
+            },
+        });
+    }
+    if editor {
+        text.push_str(&match kind {
+            McpFormPromptKind::Fill | McpFormPromptKind::Repair => format!(
+                "\nFor an edit session, return a minimal patch with `values` and optional `clear` entries for `{}`.",
+                names.patch,
+            ),
+            McpFormPromptKind::Submit => format!(
+                "\nTo edit and validate a draft, use `{}`, `{}`, and `{}`.",
+                names.open, names.patch, names.validate,
+            ),
+        });
+    }
+    if matches!(kind, McpFormPromptKind::Submit) && edit_submit {
+        text.push_str(&format!(
+            "\nSubmit a valid session with `{}`.",
+            names.submit
+        ));
+    }
+    if !direct && !edit_submit {
+        // A template can be registered before its tools. Avoid assuming a handler exists.
+        text.push_str("\nCheck `tools/list` for available tools for this form. If submission is unavailable, return the values for review.");
+    }
+    text
+}
+
+pub(crate) fn form_prompt_result(
+    description: Option<String>,
+    mut text: String,
+    arguments: Option<Map<String, Value>>,
+) -> McpPromptResult {
     if let Some(arguments) = arguments
         && !arguments.is_empty()
     {
@@ -255,7 +266,7 @@ pub(crate) fn form_prompt_text(
         );
     }
 
-    text
+    component_shape_mcp::text_prompt_result(description, text)
 }
 
 /// Register prompt templates for every inventory-discovered generated MCP form.

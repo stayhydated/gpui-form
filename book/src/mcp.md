@@ -134,6 +134,11 @@ fails. Inspect `valid` and `errors` before submitting: `values`,
 constraints. Their output schemas describe the underlying value types; each
 field's `schema` still publishes the input constraints and validation metadata.
 
+An ordinary patch updates only the supplied fields and preserves generated
+defaults. A nonempty `clear` list rebuilds the holder from fresh defaults and
+the remaining inputs. Set `replace: true` to start from fresh defaults with
+only the new inputs. If you clear and supply the same field, the new value wins.
+
 Bulk patches are atomic. Each form retains up to 128 sessions by default and
 expires sessions after 30 minutes without access. Opening a session beyond the
 limit evicts the oldest sessions; idle expiry is checked before editor
@@ -153,7 +158,10 @@ Registered forms publish descriptor, schema, and examples resources at:
 - `gpui-form://forms/{tool_name}/examples`
 
 Prompt templates are opt-in and produce `fill_*`, `repair_*`, and `submit_*`
-prompts that point clients to those resources and the applicable editor tools.
+prompts. Register tools first so the prompts can name the available tools.
+On an editor-only server, the submission prompt guides clients through
+validation and returns the values for review. When prompts are registered
+first, clients use `tools/list` to discover tools added later.
 
 Field input schemas come from `McpToolValue`. Custom Serde types normally
 derive `gpui_form::mcp::McpJsonSchema`. Component-backed fields also attach
