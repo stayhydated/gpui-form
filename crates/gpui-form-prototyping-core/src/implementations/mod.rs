@@ -573,6 +573,7 @@ fn description_for_label(
                     let error_color = #error_color_tokens;
                     let field_label = label.to_string();
                     this.description_fn(move |_, _| {
+                        use gpui_kit::{StatefulInteractiveElement as _, TestSupportExt as _};
                         div()
                             .flex()
                             .flex_col()

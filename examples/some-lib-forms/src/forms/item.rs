@@ -11,10 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, Render, Window,
 };
-use gpui_kit::{
-    InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
-    Subscription, TestSupportExt as _, div,
-};
+use gpui_kit::{InteractiveElement as _, ParentElement as _, Styled as _, Subscription, div};
 use some_lib::structs::form_action::FormAction;
 use some_lib::structs::new_type::*;
 const CONTEXT: &str = "ItemForm";
@@ -191,6 +188,9 @@ impl Render for ItemForm {
                                     let error_color = cx.theme().danger;
                                     let field_label = label.to_string();
                                     this.description_fn(move |_, _| {
+                                        use gpui_kit::{
+                                            StatefulInteractiveElement as _, TestSupportExt as _,
+                                        };
                                         div()
                                             .flex()
                                             .flex_col()
@@ -278,19 +278,19 @@ impl Render for ItemForm {
             .when(
                 self.preview_open,
                 |form| {
-                    form
-                        .child(
-                            v_flex()
-                                .id(concat!("item-form", "-model-preview-content"))
-                                .test_support()
-                                .child(format!("value_holder: {:?}", self.current_data))
-                                .child(
-                                    format!(
-                                        "try_into_original: {:?}", self.current_data.clone()
-                                        .try_into_original()
-                                    ),
+                    use gpui_kit::TestSupportExt as _;
+                    form.child(
+                        v_flex()
+                            .id(concat!("item-form", "-model-preview-content"))
+                            .test_support()
+                            .child(format!("value_holder: {:?}", self.current_data))
+                            .child(
+                                format!(
+                                    "try_into_original: {:?}", self.current_data.clone()
+                                    .try_into_original()
                                 ),
-                        )
+                            ),
+                    )
                 },
             )
     }

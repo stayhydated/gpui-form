@@ -4,7 +4,7 @@ Add a typed form model to an existing GPUI application and construct its
 generated holder and widget state. The final checklist covers the subscriptions
 and rendering needed to connect that state to a view.
 
-Use gpui-form 0.12 with GPUI Kit 0.12 and Storybook 0.11 when your
+Use gpui-form 0.13 with GPUI Kit 1.0 and Storybook 0.12 when your
 application includes stories.
 
 ## Prerequisites
@@ -18,14 +18,14 @@ application includes stories.
 
 Use `gpui-form` for the derive and generated runtime paths. This example uses
 ready-made collection shapes and the collection select derive. The block is for
-Form 0.12 and uses its matching Kit version:
+Form 0.13 and uses its matching Kit version:
 
 ```toml
 [dependencies]
-gpui-kit = "0.12.0"
-gpui-form = "0.12"
-gpui-form-collection = "0.12"
-gpui-form-collection-derive = "0.12"
+gpui-kit = "=1.0.0"
+gpui-form = "0.13"
+gpui-form-collection = "0.13"
+gpui-form-collection-derive = "0.13"
 strum = { version = "0.28", features = ["derive"] }
 ```
 
@@ -109,7 +109,7 @@ from the same shape metadata.
 
 ## Choose optional features
 
-These configurations apply to Form 0.12.
+These configurations apply to Form 0.13.
 
 | Need | Configuration |
 |---|---|
