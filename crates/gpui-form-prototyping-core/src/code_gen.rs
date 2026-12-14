@@ -54,9 +54,7 @@ semantic_fragment!(ConditionalFragment);
 const FRAGMENT_IMPORTS: &[ImportItem] = &[
     ImportItem::aliased("gpui_kit::InteractiveElement", Alias::Anonymous),
     ImportItem::aliased("gpui_kit::ParentElement", Alias::Anonymous),
-    ImportItem::aliased("gpui_kit::StatefulInteractiveElement", Alias::Anonymous),
     ImportItem::aliased("gpui_kit::Styled", Alias::Anonymous),
-    ImportItem::aliased("gpui_kit::TestSupportExt", Alias::Anonymous),
 ];
 
 const FIELD_FRAGMENT_IMPORTS: &[ImportItem] = &[

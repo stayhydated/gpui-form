@@ -1,5 +1,7 @@
-use gpui_kit::App;
-use gpui_storybook::{ConsumerId, StorybookOptions, StorybookWindow};
+use gpui_kit::{App, Task};
+use gpui_storybook::{
+    ConsumerId, StorybookInitError, StorybookOptions, StorybookReady, StorybookWindow,
+};
 use some_lib::i18n::{self, Languages};
 
 pub mod forms;
@@ -28,42 +30,46 @@ pub fn launch_storybook(app_cx: &mut App) {
             return;
         },
     };
-    let readiness = match gpui_storybook::init(app_cx, options) {
-        Ok(readiness) => readiness,
+    match start_storybook(app_cx, options) {
+        Ok(startup) => startup.detach(),
         Err(error) => {
             eprintln!("failed to initialize generated-form Storybook: {error}");
             app_cx.quit();
-            return;
         },
-    };
+    }
+}
 
-    app_cx
-        .spawn(async move |cx| {
-            let ready = readiness.await;
-            if !ready.diagnostics.is_empty() {
-                eprintln!(
-                    "generated-form Storybook preferences initialized with diagnostics: {:?}",
-                    ready.diagnostics
-                );
-            }
+fn start_storybook(
+    app_cx: &mut App,
+    options: StorybookOptions<Languages>,
+) -> Result<Task<StorybookReady>, StorybookInitError> {
+    let readiness = gpui_storybook::init(app_cx, options)?;
+    Ok(app_cx.spawn(async move |cx| {
+        let ready = readiness.await;
+        if !ready.diagnostics.is_empty() {
+            eprintln!(
+                "generated-form Storybook preferences initialized with diagnostics: {:?}",
+                ready.diagnostics
+            );
+        }
 
-            cx.update(|app_cx| {
-                app_cx.activate(true);
-                gpui_storybook::create_storybook_window(
-                    &format!("{} - Stories", env!("CARGO_PKG_NAME")),
-                    move |window, cx| {
-                        let stories = gpui_storybook::generate_stories(window, cx);
-                        assert!(
-                            !stories.is_empty(),
-                            "generated-form Storybook requires linked stories"
-                        );
-                        StorybookWindow::new(stories)
-                    },
-                    app_cx,
-                );
-            });
-        })
-        .detach();
+        cx.update(|app_cx| {
+            app_cx.activate(true);
+            gpui_storybook::create_storybook_window(
+                &format!("{} - Stories", env!("CARGO_PKG_NAME")),
+                move |window, cx| {
+                    let stories = gpui_storybook::generate_stories(window, cx);
+                    assert!(
+                        !stories.is_empty(),
+                        "generated-form Storybook requires linked stories"
+                    );
+                    StorybookWindow::new(stories)
+                },
+                app_cx,
+            );
+        });
+        ready
+    }))
 }
 
 #[cfg(test)]
@@ -133,7 +139,7 @@ mod tests {
         let readiness = cx.update(|cx| {
             let consumer =
                 ConsumerId::new("gpui-form-some-lib-forms-test").expect("checked test consumer id");
-            gpui_storybook::init(
+            start_storybook(
                 cx,
                 StorybookOptions::new(consumer, Languages::default(), i18n::apply_locale)
                     .with_persistence(gpui_storybook::PersistenceMode::Disabled)
@@ -163,5 +169,16 @@ mod tests {
         assert_eq!(language, "fr-FR");
         assert_eq!(source, gpui_storybook::LanguageSource::Override);
         assert_eq!(user_label, "Utilisateur");
+        cx.run_until_parked();
+        let windows = cx.windows();
+        let [window] = windows.as_slice() else {
+            panic!(
+                "gallery startup should open exactly one window, got {}",
+                windows.len()
+            );
+        };
+        use gpui_kit::{AppContext as _, test::TestWindowExt as _};
+        cx.update_window(*window, |_, window, cx| window.render_frame(cx))
+            .expect("the initialized gallery should render");
     }
 }

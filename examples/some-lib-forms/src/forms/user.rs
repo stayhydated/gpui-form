@@ -11,10 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, Render, Window,
 };
-use gpui_kit::{
-    InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
-    Subscription, TestSupportExt as _, div,
-};
+use gpui_kit::{InteractiveElement as _, ParentElement as _, Styled as _, Subscription, div};
 use some_lib::structs::form_action::FormAction;
 use some_lib::structs::user::*;
 const CONTEXT: &str = "UserForm";
@@ -756,6 +753,9 @@ impl Render for UserForm {
                                     let error_color = cx.theme().danger;
                                     let field_label = label.to_string();
                                     this.description_fn(move |_, _| {
+                                        use gpui_kit::{
+                                            StatefulInteractiveElement as _, TestSupportExt as _,
+                                        };
                                         div()
                                             .flex()
                                             .flex_col()
@@ -843,6 +843,9 @@ impl Render for UserForm {
                                     let error_color = cx.theme().danger;
                                     let field_label = label.to_string();
                                     this.description_fn(move |_, _| {
+                                        use gpui_kit::{
+                                            StatefulInteractiveElement as _, TestSupportExt as _,
+                                        };
                                         div()
                                             .flex()
                                             .flex_col()
@@ -930,6 +933,9 @@ impl Render for UserForm {
                                     let error_color = cx.theme().danger;
                                     let field_label = label.to_string();
                                     this.description_fn(move |_, _| {
+                                        use gpui_kit::{
+                                            StatefulInteractiveElement as _, TestSupportExt as _,
+                                        };
                                         div()
                                             .flex()
                                             .flex_col()
@@ -1017,6 +1023,9 @@ impl Render for UserForm {
                                     let error_color = cx.theme().danger;
                                     let field_label = label.to_string();
                                     this.description_fn(move |_, _| {
+                                        use gpui_kit::{
+                                            StatefulInteractiveElement as _, TestSupportExt as _,
+                                        };
                                         div()
                                             .flex()
                                             .flex_col()
@@ -1104,6 +1113,9 @@ impl Render for UserForm {
                                     let error_color = cx.theme().danger;
                                     let field_label = label.to_string();
                                     this.description_fn(move |_, _| {
+                                        use gpui_kit::{
+                                            StatefulInteractiveElement as _, TestSupportExt as _,
+                                        };
                                         div()
                                             .flex()
                                             .flex_col()
@@ -1477,6 +1489,9 @@ impl Render for UserForm {
                                     let error_color = cx.theme().danger;
                                     let field_label = label.to_string();
                                     this.description_fn(move |_, _| {
+                                        use gpui_kit::{
+                                            StatefulInteractiveElement as _, TestSupportExt as _,
+                                        };
                                         div()
                                             .flex()
                                             .flex_col()
@@ -1560,19 +1575,19 @@ impl Render for UserForm {
             .when(
                 self.preview_open,
                 |form| {
-                    form
-                        .child(
-                            v_flex()
-                                .id(concat!("user-form", "-model-preview-content"))
-                                .test_support()
-                                .child(format!("value_holder: {:?}", self.current_data))
-                                .child(
-                                    format!(
-                                        "into_original: incomplete; present_fields: {:?}", self
-                                        .current_data.present_fields()
-                                    ),
+                    use gpui_kit::TestSupportExt as _;
+                    form.child(
+                        v_flex()
+                            .id(concat!("user-form", "-model-preview-content"))
+                            .test_support()
+                            .child(format!("value_holder: {:?}", self.current_data))
+                            .child(
+                                format!(
+                                    "into_original: incomplete; present_fields: {:?}", self
+                                    .current_data.present_fields()
                                 ),
-                        )
+                            ),
+                    )
                 },
             )
     }

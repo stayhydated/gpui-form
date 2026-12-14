@@ -7,7 +7,7 @@ session management.
 
 ## Add MCP support
 
-Use Form 0.12 with GPUI Kit 0.12 if the application also renders forms:
+Use Form 0.13 with GPUI Kit 1.0 if the application also renders forms:
 
 ```toml
 [dependencies]

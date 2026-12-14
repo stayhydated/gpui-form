@@ -194,10 +194,13 @@ impl FormLayout for StorybookLayout {
                                 cx.notify();
                             }))
                     )
-                    .when(self.preview_open, |form| form.child(
-                        v_flex().id(concat!(#form_id_literal, "-model-preview-content")).test_support()
-                            #debug_child
-                    ))
+                    .when(self.preview_open, |form| {
+                        use gpui_kit::TestSupportExt as _;
+                        form.child(
+                            v_flex().id(concat!(#form_id_literal, "-model-preview-content")).test_support()
+                                #debug_child
+                        )
+                    })
                 },
             )
         };

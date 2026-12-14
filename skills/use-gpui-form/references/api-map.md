@@ -15,14 +15,14 @@ Use this reference for application code that consumes `gpui-form`.
 
 ## Dependencies
 
-Use Form 0.12 with the GPUI Kit 0.12 facade and Storybook 0.11 when needed:
+Use Form 0.13 with the GPUI Kit 1.0 facade and Storybook 0.12 when needed:
 
 ```toml
 [dependencies]
-gpui-kit = "0.12.0"
-gpui-form = "0.12"
-gpui-form-collection = "0.12"
-gpui-form-collection-derive = "0.12"
+gpui-kit = "=1.0.0"
+gpui-form = "0.13"
+gpui-form-collection = "0.13"
+gpui-form-collection-derive = "0.13"
 gpui-form-component = { version = "0.12", features = ["component-shape", "derive"] }
 ```
 
