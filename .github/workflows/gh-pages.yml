@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@dff72ff515a396952ecca2375547f759a0e97b2c
+    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@2792a80ed176a7d4e0736d41f775b745b25a1ecb
     with:
       build-command: |
         env -u RUSTC_WRAPPER cargo xtask build gpui-demo

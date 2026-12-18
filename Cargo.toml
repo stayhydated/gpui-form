@@ -80,9 +80,9 @@ rmcp = "3.13.0"
 rust_decimal = "1.43.0"
 serde = "1.0.230"
 serde_json = "1.0.157"
-stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "dff72ff515a396952ecca2375547f759a0e97b2c" }
-stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "dff72ff515a396952ecca2375547f759a0e97b2c" }
-stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "dff72ff515a396952ecca2375547f759a0e97b2c" }
+stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
+stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
+stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
 strum = "0.28.0"
 syn = "3.0.10"
 syn-cfg-attr = "0.5.0"
