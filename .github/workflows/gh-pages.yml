@@ -1,8 +1,10 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
     branches: [master]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -10,14 +12,24 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
-    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@2792a80ed176a7d4e0736d41f775b745b25a1ecb
+    concurrency:
+      group: pages-${{ github.ref }}
+      cancel-in-progress: true
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_sha == github.sha)
+    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@6dcae555a82c218bd82301947c76f3584eb4471f
     with:
+      versioned-site-url: https://stayhydated.github.io/gpui-form
+      versioned-release-prefix: gpui-form-v
+      versioned-helper-revision: 6dcae555a82c218bd82301947c76f3584eb4471f
+      versioned-skills: true
+      publish-pages: ${{ github.ref == 'refs/heads/master' }}
       build-command: |
         env -u RUSTC_WRAPPER cargo xtask build gpui-demo
         cargo xtask build book
