@@ -399,6 +399,44 @@ fn parts_remap_source_module_path_before_rendering_imports() {
 }
 
 #[test]
+fn parts_remap_paths_inside_generic_component_shapes() {
+    const SHAPE: GpuiFormShape = GpuiFormShape::new(
+        "Demo",
+        &[component_field(
+            "country",
+            "crate::models::Country",
+            FieldComponentVariant::new(RustPath::from_macro_tokens_unchecked(
+                "selectors::Select<crate::models::Country>",
+            ))
+            .with_render_component(true)
+            .with_value_binding(true),
+        )],
+        RustPath::from_macro_tokens_unchecked("models::demo"),
+        false,
+    );
+
+    let parts = FormShapeAdapter::new(&SHAPE)
+        .remap_paths(|path| {
+            (compact(&quote!(#path).to_string()) == "crate::models::Country")
+                .then(|| syn::parse_quote!(models::Country))
+        })
+        .parts()
+        .unwrap();
+    for fragment in [
+        parts.render_children.to_token_stream(),
+        parts.event_handlers.to_token_stream(),
+        parts.post_subscription_init.to_token_stream(),
+    ] {
+        let tokens = compact(&fragment.to_string());
+        assert!(
+            tokens.contains("selectors::Select<models::Country>"),
+            "{tokens}"
+        );
+        assert!(!tokens.contains("crate::models::Country"), "{tokens}");
+    }
+}
+
+#[test]
 fn required_imports_only_include_subscription_when_needed() {
     const FIELDS: [FieldVariant; 1] = [hidden_field(
         "enabled",

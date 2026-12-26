@@ -27,9 +27,9 @@ pub struct FieldCodegenOptions<'a> {
 
 impl FieldCodegenOptions<'_> {
     pub fn remap_path(&self, path: &syn::Path) -> syn::Path {
-        self.path_remapper
-            .and_then(|remapper| remapper(path))
-            .unwrap_or_else(|| path.clone())
+        let mut path = path.clone();
+        PathRemapVisitor { options: self }.visit_path_mut(&mut path);
+        path
     }
 
     pub fn render_validation_message(&self, value_tokens: TokenStream) -> TokenStream {
