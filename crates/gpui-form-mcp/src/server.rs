@@ -77,7 +77,7 @@ pub fn register_with_options(
     let resource_specs = form_resource_specs_for_options(options)?;
     ensure_tool_definitions_available(server, &report.tool_definitions)?;
     register_form_resource_specs_if_missing(server, resource_specs)?;
-    let submit_tool_names = submit_handler_tool_names();
+    let mut submit_tool_names = submit_handler_tool_names();
     for registration in registry::submit_handler_registrations() {
         if !options.submit_handlers {
             continue;
@@ -94,7 +94,7 @@ pub fn register_with_options(
         }
         if options.submit_handlers
             && options.edit_submit
-            && submit_tool_names.contains(&registration.descriptor().tool_name())
+            && submit_tool_names.remove(&registration.descriptor().tool_name())
         {
             continue;
         }
@@ -123,7 +123,7 @@ pub(crate) fn registration_report_for_options(
     let mut seen = BTreeSet::new();
     let mut definitions = Vec::new();
     let mut skipped_tools = Vec::new();
-    let submit_tool_names = submit_handler_tool_names();
+    let mut submit_tool_names = submit_handler_tool_names();
 
     for registration in registry::submit_handler_registrations() {
         let descriptor = registration.descriptor();
@@ -175,9 +175,12 @@ pub(crate) fn registration_report_for_options(
 
     for registration in registry::editor_registrations() {
         let descriptor = registration.descriptor();
-        let covered_by_submit_handler = options.submit_handlers
+        // A submit handler supplies one editor. Any other form with the same
+        // name must still pass the ordinary duplicate-tool check.
+        let covered_by_submit_handler = options.editors
+            && options.submit_handlers
             && options.edit_submit
-            && submit_tool_names.contains(&descriptor.tool_name());
+            && submit_tool_names.remove(&descriptor.tool_name());
         if options.editors && !covered_by_submit_handler {
             for definition in registration.tool_definitions()? {
                 push_tool_definition(&mut seen, &mut definitions, definition)?;
@@ -243,14 +246,14 @@ pub(crate) fn push_skipped_tool(
 pub fn tool_definitions() -> Result<Vec<ToolDefinition>, McpToolError> {
     let mut seen = BTreeSet::new();
     let mut tools = Vec::new();
-    let submit_tool_names = submit_handler_tool_names();
+    let mut submit_tool_names = submit_handler_tool_names();
     for registration in registry::submit_handler_registrations() {
         for definition in registration.tool_definitions()? {
             push_tool_definition(&mut seen, &mut tools, definition)?;
         }
     }
     for registration in registry::editor_registrations() {
-        if submit_tool_names.contains(&registration.descriptor().tool_name()) {
+        if submit_tool_names.remove(&registration.descriptor().tool_name()) {
             continue;
         }
         for definition in registration.tool_definitions()? {
