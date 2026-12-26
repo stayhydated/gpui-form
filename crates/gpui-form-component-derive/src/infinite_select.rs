@@ -185,6 +185,7 @@ pub fn from(input: TokenStream) -> TokenStream {
 
     let enum_ident = &args.ident;
     let runtime_crate = resolve_crate_path("gpui-form-component", "::gpui_form_component");
+    let gpui_kit_crate = resolve_crate_path("gpui-kit", "::gpui_kit");
 
     let fluent_kv = match FluentKvOptions::from_attrs(&args.attrs) {
         Ok(options) => options,
@@ -783,8 +784,8 @@ pub fn from(input: TokenStream) -> TokenStream {
 
             fn variant_label(
                 &self,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> gpui_kit::SharedString {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> #gpui_kit_crate::SharedString {
                 let _ = cx;
                 match self {
                     #(#variant_label_arms)*
@@ -811,8 +812,8 @@ pub fn from(input: TokenStream) -> TokenStream {
 
             fn child_variant_labels(
                 &self,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> Vec<gpui_kit::SharedString> {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> Vec<#gpui_kit_crate::SharedString> {
                 match self {
                     #(#child_variant_label_arms)*
                 }
@@ -878,8 +879,8 @@ pub fn from(input: TokenStream) -> TokenStream {
 
             fn inner_child_variant_labels(
                 &self,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> Vec<gpui_kit::SharedString> {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> Vec<#gpui_kit_crate::SharedString> {
                 self.child_variant_labels_at_depth(1, cx)
             }
 
@@ -892,8 +893,8 @@ pub fn from(input: TokenStream) -> TokenStream {
             fn child_variant_labels_at_depth(
                 &self,
                 depth: usize,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> Vec<gpui_kit::SharedString> {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> Vec<#gpui_kit_crate::SharedString> {
                 if depth == 0 {
                     return self.child_variant_labels(cx);
                 }
@@ -922,23 +923,23 @@ pub fn from(input: TokenStream) -> TokenStream {
 
             fn type_label(
                 &self,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> gpui_kit::SharedString {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> #gpui_kit_crate::SharedString {
                 #type_label_impl
             }
 
             fn type_description(
                 &self,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> gpui_kit::SharedString {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> #gpui_kit_crate::SharedString {
                 #type_description_impl
             }
 
             fn inner_child_label_at_depth(
                 &self,
                 depth: usize,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> Option<gpui_kit::SharedString> {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> Option<#gpui_kit_crate::SharedString> {
                 match self {
                     #(#inner_child_label_arms)*
                 }
@@ -947,8 +948,8 @@ pub fn from(input: TokenStream) -> TokenStream {
             fn inner_child_description_at_depth(
                 &self,
                 depth: usize,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> Option<gpui_kit::SharedString> {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> Option<#gpui_kit_crate::SharedString> {
                 match self {
                     #(#inner_child_description_arms)*
                 }
@@ -957,8 +958,8 @@ pub fn from(input: TokenStream) -> TokenStream {
             fn child_label_at_depth(
                 &self,
                 depth: usize,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> Option<gpui_kit::SharedString> {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> Option<#gpui_kit_crate::SharedString> {
                 if depth == 0 {
                     match self {
                         #(#child_label_immediate_arms)*
@@ -971,8 +972,8 @@ pub fn from(input: TokenStream) -> TokenStream {
             fn child_description_at_depth(
                 &self,
                 depth: usize,
-                cx: &impl std::borrow::Borrow<gpui_kit::App>,
-            ) -> Option<gpui_kit::SharedString> {
+                cx: &impl std::borrow::Borrow<#gpui_kit_crate::App>,
+            ) -> Option<#gpui_kit_crate::SharedString> {
                 if depth == 0 {
                     match self {
                         #(#child_description_immediate_arms)*

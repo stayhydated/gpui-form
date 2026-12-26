@@ -399,6 +399,44 @@ fn parts_remap_source_module_path_before_rendering_imports() {
 }
 
 #[test]
+fn parts_remap_paths_inside_generic_component_shapes() {
+    const SHAPE: GpuiFormShape = GpuiFormShape::new(
+        "Demo",
+        &[component_field(
+            "country",
+            "crate::models::Country",
+            FieldComponentVariant::new(RustPath::from_macro_tokens_unchecked(
+                "selectors::Select<crate::models::Country>",
+            ))
+            .with_render_component(true)
+            .with_value_binding(true),
+        )],
+        RustPath::from_macro_tokens_unchecked("models::demo"),
+        false,
+    );
+
+    let parts = FormShapeAdapter::new(&SHAPE)
+        .remap_paths(|path| {
+            (compact(&quote!(#path).to_string()) == "crate::models::Country")
+                .then(|| syn::parse_quote!(models::Country))
+        })
+        .parts()
+        .unwrap();
+    for fragment in [
+        parts.render_children.to_token_stream(),
+        parts.event_handlers.to_token_stream(),
+        parts.post_subscription_init.to_token_stream(),
+    ] {
+        let tokens = compact(&fragment.to_string());
+        assert!(
+            tokens.contains("selectors::Select<models::Country>"),
+            "{tokens}"
+        );
+        assert!(!tokens.contains("crate::models::Country"), "{tokens}");
+    }
+}
+
+#[test]
 fn required_imports_only_include_subscription_when_needed() {
     const FIELDS: [FieldVariant; 1] = [hidden_field(
         "enabled",
@@ -421,6 +459,43 @@ fn required_imports_only_include_subscription_when_needed() {
         !compact.contains("usegpui_kit::Subscription;"),
         "subscription import should be omitted when no generated subscriptions exist: {compact}"
     );
+}
+
+#[test]
+fn additional_validation_messages_import_the_theme_without_koruma() {
+    const SHAPE: GpuiFormShape = GpuiFormShape::new(
+        "Demo",
+        &[component_field(
+            "country",
+            "CountryCode",
+            FieldComponentVariant::new(RustPath::from_macro_tokens_unchecked(
+                "crate::shapes::CountryShape",
+            ))
+            .with_render_component(true)
+            .with_value_binding(true),
+        )],
+        RustPath::from_macro_tokens_unchecked("some_lib::demo"),
+        false,
+    );
+
+    let adapter = FormShapeAdapter::new(&SHAPE);
+    let plain = adapter.parts().unwrap();
+    assert!(!plain.imports.to_string().contains("ActiveTheme"));
+
+    let adapter = adapter.render_additional_validation_messages_with(|_| {
+        quote!(Some(String::from("Invalid country")))
+    });
+    let parts = adapter.parts().unwrap();
+    assert!(compact(&parts.render_children.to_string()).contains("cx.theme().danger"));
+    for imports in [
+        adapter.required_imports().unwrap().to_token_stream(),
+        parts.imports.to_token_stream(),
+    ] {
+        assert!(
+            compact(&imports.to_string()).contains("gpui_kit::component::ActiveThemeas_"),
+            "custom validation messages need the theme trait: {imports}"
+        );
+    }
 }
 
 #[test]

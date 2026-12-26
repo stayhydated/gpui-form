@@ -152,16 +152,13 @@ impl CalendarState {
         let date = date.into();
 
         self.date = date;
-        match self.date {
-            Date::Single(Some(date)) => {
-                self.navigation
-                    .set_position(i32::from(date.year()), date.month() as u8);
-            },
-            Date::Range(Some(start), _) => {
-                self.navigation
-                    .set_position(i32::from(start.year()), start.month() as u8);
-            },
-            _ => {},
+        let first_date = match date {
+            Date::Single(date) => date,
+            Date::Range(start, end) => start.or(end),
+        };
+        if let Some(date) = first_date {
+            self.navigation
+                .set_position(i32::from(date.year()), date.month() as u8);
         }
 
         cx.notify()
@@ -931,20 +928,28 @@ mod tests {
         let state = window.update(cx, |view, _, _| view.0.clone()).unwrap();
         let mut visual = VisualTestContext::from_window(window.into(), cx);
 
-        for (selection, offsets) in [
+        for (selection, first_month, offsets) in [
             (
                 Date::Range(
                     Some(CivilDate::new(2024, 12, 30).unwrap()),
                     Some(CivilDate::new(2025, 1, 3).unwrap()),
                 ),
+                (2024, 12),
                 vec![0, 1],
             ),
-            (Date::from(CivilDate::MAX), vec![0]),
+            (
+                Date::Range(None, Some(CivilDate::new(2031, 9, 5).unwrap())),
+                (2031, 9),
+                vec![0, 1],
+            ),
+            (Date::Range(None, None), (2031, 9), vec![0, 1]),
+            (Date::from(CivilDate::MAX), (9999, 12), vec![0]),
         ] {
             visual.update(|window, cx| {
                 state.update(cx, |state, cx| state.set_date(selection, window, cx));
                 let state = state.read(cx);
                 assert_eq!(state.date, selection);
+                assert_eq!(state.offset_year_month(0), first_month);
                 assert_eq!(state.visible_offsets(0).collect::<Vec<_>>(), [0]);
                 assert_eq!(state.visible_offsets(2).collect::<Vec<_>>(), offsets);
             });

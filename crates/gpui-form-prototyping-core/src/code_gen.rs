@@ -182,6 +182,7 @@ impl<'a> FormShapeAdapter<'a> {
     ///
     /// The callback expression must evaluate to `Option<String>` and is used for
     /// widget parsing or staged-candidate errors owned by the caller.
+    /// Standard field rows can display these messages without Koruma enabled.
     pub fn render_additional_validation_messages_with(
         mut self,
         renderer: impl for<'field> Fn(&ResolvedField<'field>) -> TokenStream + 'a,
@@ -281,6 +282,20 @@ impl<'a> FormShapeAdapter<'a> {
             .collect()
     }
 
+    fn fragment_imports(&self, has_components: bool) -> ImportSet {
+        let mut set = ImportSet::default();
+        set.extend_items(FRAGMENT_IMPORTS);
+        if has_components {
+            set.extend_items(FIELD_FRAGMENT_IMPORTS);
+        }
+        if self.shape_data.has_validations()
+            || (has_components && self.additional_validation_message_renderer.is_some())
+        {
+            set.extend_items(VALIDATION_FRAGMENT_IMPORTS);
+        }
+        set
+    }
+
     /// Collect all imports needed by this form's generated file.
     ///
     /// Starts with imports needed by prototyping-core's own generated fragments,
@@ -289,18 +304,11 @@ impl<'a> FormShapeAdapter<'a> {
     pub fn required_imports(&self) -> PrototypingResult<ImportSet> {
         let resolved_shape =
             ResolvedGpuiFormShape::new(self.shape_data).map_err(map_resolve_error)?;
-        let mut set = ImportSet::default();
-        set.extend_items(FRAGMENT_IMPORTS);
-        if resolved_shape
+        let has_components = resolved_shape
             .fields()
             .iter()
-            .any(ResolvedField::is_component)
-        {
-            set.extend_items(FIELD_FRAGMENT_IMPORTS);
-        }
-        if self.shape_data.has_validations() {
-            set.extend_items(VALIDATION_FRAGMENT_IMPORTS);
-        }
+            .any(ResolvedField::is_component);
+        let mut set = self.fragment_imports(has_components);
         if resolved_shape
             .fields()
             .iter()
@@ -478,14 +486,7 @@ impl<'a> FormShapeAdapter<'a> {
             }
         };
 
-        let mut collected_imports = ImportSet::default();
-        collected_imports.extend_items(FRAGMENT_IMPORTS);
-        if !generated_fields.is_empty() {
-            collected_imports.extend_items(FIELD_FRAGMENT_IMPORTS);
-        }
-        if data.has_validations() {
-            collected_imports.extend_items(VALIDATION_FRAGMENT_IMPORTS);
-        }
+        let mut collected_imports = self.fragment_imports(!generated_fields.is_empty());
         if !subscription_call_items.is_empty() {
             collected_imports.extend_items(SUBSCRIPTION_IMPORTS);
         }

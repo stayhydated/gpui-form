@@ -69,9 +69,7 @@ pub(crate) fn register_form_prompt_templates_for_descriptor(
 ) -> Result<(), McpToolError> {
     let resource_specs = form_resource_specs(descriptor)?;
     let prompt_specs = form_prompt_specs(descriptor)?;
-    register_form_resource_specs_if_missing(server, resource_specs)?;
-    ensure_prompt_specs_available(server, &prompt_specs)?;
-    register_form_prompt_specs(server, prompt_specs)
+    register_form_prompt_specs(server, resource_specs, prompt_specs)
 }
 
 pub(crate) fn form_prompt_specs(
@@ -150,10 +148,13 @@ pub(crate) fn optional_prompt_argument(
         .with_required(false)
 }
 
-pub(crate) fn register_form_prompt_specs(
+fn register_form_prompt_specs(
     server: &mut McpServer,
+    resources: Vec<McpFormResourceSpec>,
     specs: Vec<McpFormPromptSpec>,
 ) -> Result<(), McpToolError> {
+    ensure_prompt_specs_available(server, &specs)?;
+    register_form_resource_specs_if_missing(server, resources)?;
     for spec in specs {
         let text = form_prompt_text(server, spec.descriptor, spec.kind);
         let description = spec
@@ -277,9 +278,7 @@ pub fn register_prompt_templates(server: &mut McpServer) -> Result<(), McpToolEr
     let options = McpFormRegistrationOptions::all();
     let resource_specs = form_resource_specs_for_options(options)?;
     let prompt_specs = form_prompt_specs_for_options(options)?;
-    register_form_resource_specs_if_missing(server, resource_specs)?;
-    ensure_prompt_specs_available(server, &prompt_specs)?;
-    register_form_prompt_specs(server, prompt_specs)
+    register_form_prompt_specs(server, resource_specs, prompt_specs)
 }
 
 /// Register prompt templates for every context-backed form matching `Context`.
@@ -294,9 +293,7 @@ where
 {
     let resource_specs = context_submit_resource_specs::<Context>()?;
     let prompt_specs = context_submit_prompt_specs::<Context>()?;
-    register_form_resource_specs_if_missing(server, resource_specs)?;
-    ensure_prompt_specs_available(server, &prompt_specs)?;
-    register_form_prompt_specs(server, prompt_specs)
+    register_form_prompt_specs(server, resource_specs, prompt_specs)
 }
 
 pub(crate) fn form_prompt_specs_for_options(

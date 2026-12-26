@@ -470,10 +470,12 @@ where
         let clear = match clear {
             Some(Value::Array(values)) => values
                 .into_iter()
-                .map(|value| {
-                    value.as_str().map(str::to_string).ok_or_else(|| {
-                        McpToolError::decode("clear", "expected an array of field names")
-                    })
+                .map(|value| match value {
+                    Value::String(field) => Ok(field),
+                    _ => Err(McpToolError::decode(
+                        "clear",
+                        "expected an array of field names",
+                    )),
                 })
                 .collect::<Result<Vec<_>, _>>()?,
             Some(_) => {
@@ -484,6 +486,10 @@ where
             },
             None => Vec::new(),
         };
+        let mut seen = BTreeSet::new();
+        if clear.iter().any(|field| !seen.insert(field)) {
+            return Err(McpToolError::decode("clear", "expected unique field names"));
+        }
 
         Ok(Self {
             patch: FormPatch {

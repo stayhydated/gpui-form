@@ -27,6 +27,38 @@ fn editor_options_bound_sessions_and_allow_explicit_unbounded_modes() {
 }
 
 #[test]
+fn duplicate_clear_fields_leave_the_draft_and_revision_untouched() {
+    use serde_json::json;
+
+    let mut server = McpServer::new("editor", "1");
+    crate::register_editor::<Booking>(&mut server).unwrap();
+    let names = crate::editor_tool_names(Booking::descriptor());
+    let values = json!({"available_on": "2026-06-10"});
+    let opened = server
+        .call_tool(&names.open, Some(json!({"values": values})))
+        .structured_content
+        .unwrap();
+    let session_id = &opened["session_id"];
+    let patch = server.call_tool(
+        &names.patch,
+        Some(json!({
+            "session_id": session_id,
+            "clear": ["available_on", "available_on"]
+        })),
+    );
+    assert_eq!(patch.is_error, Some(true));
+    let error = &patch.structured_content.unwrap()["error"];
+    assert_eq!(error["kind"], "decode_field");
+    assert_eq!(error["field"], "clear");
+    let current = server
+        .call_tool(&names.read, Some(json!({"session_id": session_id})))
+        .structured_content
+        .unwrap();
+    assert_eq!(current["values"], values);
+    assert_eq!(current["revision"], opened["revision"]);
+}
+
+#[test]
 fn editor_schema_helpers_publish_typed_protocol_contracts() {
     let descriptor = Booking::descriptor();
     let fields = descriptor.fields();
@@ -38,6 +70,7 @@ fn editor_schema_helpers_publish_typed_protocol_contracts() {
     let patch = crate::patch_editor_input_schema(fields);
     assert_eq!(patch["required"], serde_json::json!(["session_id"]));
     assert_eq!(patch["properties"]["replace"]["default"], false);
+    assert_eq!(patch["properties"]["clear"]["uniqueItems"], true);
     assert_eq!(
         patch["properties"]["clear"]["items"]["enum"],
         serde_json::json!(["available_on"])

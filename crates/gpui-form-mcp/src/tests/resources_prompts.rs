@@ -117,6 +117,19 @@ fn form_prompt_templates_describe_generated_form_workflows() {
 }
 
 #[test]
+fn prompt_collision_leaves_resources_and_prompts_untouched() {
+    let mut server = McpServer::new("collision", "1");
+    let name = crate::form_prompt_names(Booking::descriptor()).submit;
+    let existing = component_shape_mcp::prompt_definition(&name, None, None, None).unwrap();
+    server.add_prompt(existing, |_| unreachable!()).unwrap();
+
+    let error = crate::register_form_prompt_templates::<Booking>(&mut server).unwrap_err();
+    assert_eq!(error, crate::McpToolError::duplicate_prompt(name));
+    assert_eq!(server.prompt_count(), 1);
+    assert_eq!(server.resource_count(), 0);
+}
+
+#[test]
 fn prompt_first_registration_reuses_form_resources_for_tools() {
     let mut server = McpServer::new("example-form-server".to_string(), "9.9.9");
 
