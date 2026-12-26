@@ -3,6 +3,10 @@
 These runnable packages demonstrate the supported `gpui-form` workflows, from
 generated GPUI views to scaffold generation and MCP servers.
 
+The native examples use the workspace's pinned stable Rust toolchain. Building
+the GPUI WebAssembly demo with `cargo xtask build gpui-demo` also requires
+nightly Rust with the `wasm32-unknown-unknown` target.
+
 | Package | Command | Demonstrates |
 | --- | --- | --- |
 | `gpui-form-component-story` | `cargo run -p gpui-form-component-story` | Reusable date, file, and infinite-select components |

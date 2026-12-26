@@ -12,7 +12,7 @@ models:
 
 ```toml
 [dependencies]
-gpui-form = { version = "0.12", features = ["inventory"] }
+gpui-form = { version = "0.13", features = ["inventory"] }
 gpui-form-prototyping-core = "0.13"
 ```
 

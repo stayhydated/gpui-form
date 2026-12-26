@@ -11,7 +11,7 @@ Use Form 0.13 with GPUI Kit 1.0 if the application also renders forms:
 
 ```toml
 [dependencies]
-gpui-form = { version = "0.12", features = ["mcp"] }
+gpui-form = { version = "0.13", features = ["mcp"] }
 serde = { version = "1", features = ["derive"] }
 ```
 
@@ -19,7 +19,7 @@ For a headless form server, disable the default runtime and enable the derive
 explicitly:
 
 ```toml
-gpui-form = { version = "0.12", default-features = false, features = ["derive", "mcp"] }
+gpui-form = { version = "0.13", default-features = false, features = ["derive", "mcp"] }
 ```
 
 Enable `rust_decimal` alongside `mcp` for decimal schemas.
@@ -30,7 +30,7 @@ For a headless server that accepts dates or times:
 
 ```toml
 [dependencies]
-gpui-form = { version = "0.12", default-features = false, features = ["derive", "mcp", "jiff"] }
+gpui-form = { version = "0.13", default-features = false, features = ["derive", "mcp", "jiff"] }
 jiff = { version = "1.0", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 ```

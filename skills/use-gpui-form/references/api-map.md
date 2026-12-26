@@ -23,7 +23,7 @@ gpui-kit = "=1.0.0"
 gpui-form = "0.13"
 gpui-form-collection = "0.13"
 gpui-form-collection-derive = "0.13"
-gpui-form-component = { version = "0.12", features = ["component-shape", "derive"] }
+gpui-form-component = { version = "0.13", features = ["component-shape", "derive"] }
 ```
 
 Select only the optional crates the form uses.
