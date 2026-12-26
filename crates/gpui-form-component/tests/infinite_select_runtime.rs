@@ -11,6 +11,21 @@ use gpui_form_component_derive::InfiniteSelect;
 #[cfg(feature = "component-shape")]
 use gpui_kit::component::select::{SelectDelegate, SelectItem as _};
 
+#[test]
+fn derive_resolves_the_kit_even_when_a_local_module_shadows_it() {
+    mod gpui_kit {}
+
+    #[derive(Clone, Debug, Default, InfiniteSelect, PartialEq)]
+    enum Choice {
+        #[default]
+        First,
+        Second,
+    }
+
+    let path = Choice::Second.selection_path();
+    assert_eq!(build_from_path::<Choice>(&path).unwrap(), Choice::Second);
+}
+
 #[derive(Clone, Debug, Default, InfiniteSelect, PartialEq)]
 enum CaliforniaCity {
     #[default]
