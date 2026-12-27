@@ -33,7 +33,7 @@ version = "0.13.0"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
-bon = "3.10.3"
+bon = "3.11.0"
 clap = "4.6.10"
 component-shape = "0.7.0"
 component-shape-codegen = "0.7.0"
@@ -66,29 +66,29 @@ icu_calendar = "2.4.0"
 icu_datetime = "2.4.0"
 icu_locale_core = "2.4.0"
 insta = "1.49.0"
-inventory = "0.3.25"
+inventory = "0.3.29"
 iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.3.0" }
 jiff = "1.1.1"
 koruma = "0.15.0"
 koruma-collection = "0.15.0"
 koruma-derive-core = "0.15.0"
-prettyplease = "0.3.0"
+prettyplease = "0.3.1"
 proc-macro-crate = "3.5.0"
-proc-macro2 = "1.0.107"
+proc-macro2 = "1.0.112"
 quote = "1.0.47"
-rmcp = "3.13.0"
+rmcp = "3.17.0"
 rust_decimal = "1.43.0"
 serde = "1.0.230"
 serde_json = "1.0.157"
-stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
-stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
-stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
+stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "e9de51cc201335aad879758e93be2bd0867fea25" }
+stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "e9de51cc201335aad879758e93be2bd0867fea25" }
+stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "e9de51cc201335aad879758e93be2bd0867fea25" }
 strum = "0.28.0"
 syn = "3.0.10"
 syn-cfg-attr = "0.5.0"
 thiserror = "2.0.21"
 unic-langid = "0.9.6"
-wasm-bindgen = "0.2.130"
+wasm-bindgen = "0.2.131"
 web = { path = "web" }
 
 [profile.dev]
