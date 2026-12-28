@@ -9,10 +9,10 @@ application includes stories.
 
 ## Prerequisites
 
-- Rust 1.100 or newer.
+- Rust 1.101 or newer.
 - A GPUI application that calls `gpui_kit::init(cx)`.
 - A `gpui_kit::component::Root` around each first-level window view.
-- `gpui-kit` 0.12.0.
+- `gpui-kit` 1.0.0.
 
 ## Add the dependencies
 
@@ -113,9 +113,9 @@ These configurations apply to Form 0.13.
 
 | Need | Configuration |
 |---|---|
-| Inventory metadata | `gpui-form = { version = "0.12", features = ["inventory"] }` |
-| MCP tools in a GPUI application | `gpui-form = { version = "0.12", features = ["mcp"] }` |
-| Headless MCP forms | `gpui-form = { version = "0.12", default-features = false, features = ["derive", "mcp"] }` |
+| Inventory metadata | `gpui-form = { version = "0.13", features = ["inventory"] }` |
+| MCP tools in a GPUI application | `gpui-form = { version = "0.13", features = ["mcp"] }` |
+| Headless MCP forms | `gpui-form = { version = "0.13", default-features = false, features = ["derive", "mcp"] }` |
 | MCP schemas for dates, times, or decimals | Add `jiff` or `rust_decimal` beside `mcp` |
 | Localized date, file, or infinite-select shapes | Add `gpui-form-component` with `component-shape` and, for the derive, `derive` |
 

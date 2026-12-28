@@ -199,7 +199,7 @@ impl<T: InfiniteSelectValue> InfiniteSelectItem<T> {
 
     /// Returns a new item with a child selected at the given index.
     pub fn with_child_at(&self, index: usize, cx: &impl std::borrow::Borrow<App>) -> Option<Self> {
-        let title = self.value.child_variant_labels(cx).get(index).cloned()?;
+        let title = self.value.child_variant_labels(cx).try_remove(index)?;
         self.value
             .set_child_by_index(index)
             .map(|value| Self::new(value, title))

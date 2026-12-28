@@ -47,7 +47,6 @@ struct VariantInfo {
     key: String,
     inner_type: Option<Type>,
     field_name: Option<Ident>,
-    is_unit: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -121,31 +120,18 @@ impl FluentKvOptions {
 
 impl VariantInfo {
     fn ignore_pattern(&self) -> proc_macro2::TokenStream {
-        let ident = &self.ident;
-        if self.is_unit {
-            quote! { Self::#ident }
-        } else if let Some(field_name) = &self.field_name {
-            quote! { Self::#ident { #field_name: _ } }
-        } else {
-            quote! { Self::#ident(_) }
-        }
+        self.constructor(quote! { _ })
     }
 
     fn binding_pattern(&self) -> proc_macro2::TokenStream {
-        let ident = &self.ident;
-        if self.is_unit {
-            quote! { Self::#ident }
-        } else if let Some(field_name) = &self.field_name {
-            quote! { Self::#ident { #field_name: inner } }
-        } else {
-            quote! { Self::#ident(inner) }
-        }
+        self.constructor(quote! { inner })
     }
 
     fn constructor(&self, value: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
         let ident = &self.ident;
-        if self.is_unit {
-            quote! { Self::#ident }
+        if self.inner_type.is_none() {
+            // Empty braces work for unit, empty tuple and empty struct variants.
+            quote! { Self::#ident {} }
         } else if let Some(field_name) = &self.field_name {
             quote! { Self::#ident { #field_name: #value } }
         } else {
@@ -250,7 +236,6 @@ pub fn from(input: TokenStream) -> TokenStream {
                     }
                 };
 
-                let is_unit = inner_type.is_none();
                 Ok(VariantInfo {
                     ident: variant.ident.clone(),
                     key: variant
@@ -259,7 +244,6 @@ pub fn from(input: TokenStream) -> TokenStream {
                         .unwrap_or_else(|| variant.ident.to_string()),
                     inner_type,
                     field_name,
-                    is_unit,
                 })
             })
             .collect(),
@@ -304,7 +288,7 @@ pub fn from(input: TokenStream) -> TokenStream {
         }
     }
 
-    let all_unit = variants.iter().all(|variant| variant.is_unit);
+    let all_fieldless = variants.iter().all(|variant| variant.inner_type.is_none());
 
     let variant_items: Vec<_> = variants
         .iter()
@@ -539,11 +523,12 @@ pub fn from(input: TokenStream) -> TokenStream {
         },
         |variant, inner_type| {
             let pattern = variant.ignore_pattern();
-            let constructor = variant.constructor(quote! { child.clone() });
+            let constructor = variant.constructor(quote! { child });
             quote! {
                 #pattern => {
-                    let children = <#inner_type as #runtime_crate::infinite_select::InfiniteSelectValue>::variants();
-                    children.get(index).map(|child| #constructor)
+                    let child = <#inner_type as #runtime_crate::infinite_select::InfiniteSelectValue>::variants()
+                        .try_remove(index)?;
+                    Some(#constructor)
                 }
             }
         },
@@ -578,21 +563,18 @@ pub fn from(input: TokenStream) -> TokenStream {
         },
         |variant, inner_type| {
             let pattern = variant.ignore_pattern();
-            let constructor_child = variant.constructor(quote! { child });
-            let constructor_updated = variant.constructor(quote! { updated_child });
+            let constructor = variant.constructor(quote! { child });
             quote! {
                 #pattern => {
-                    if path.is_empty() {
-                        return None;
-                    }
-                    let children = <#inner_type as #runtime_crate::infinite_select::InfiniteSelectValue>::variants();
-                    let child = children.get(path[0])?.clone();
-                    if path.len() == 1 {
-                        Some(#constructor_child)
+                    let (&index, remaining) = path.split_first()?;
+                    let child = <#inner_type as #runtime_crate::infinite_select::InfiniteSelectValue>::variants()
+                        .try_remove(index)?;
+                    let child = if remaining.is_empty() {
+                        child
                     } else {
-                        let updated_child = child.set_child_by_path(&path[1..])?;
-                        Some(#constructor_updated)
-                    }
+                        child.set_child_by_path(remaining)?
+                    };
+                    Some(#constructor)
                 }
             }
         },
@@ -743,7 +725,7 @@ pub fn from(input: TokenStream) -> TokenStream {
         },
     );
 
-    let depth_calculation = if all_unit {
+    let depth_calculation = if all_fieldless {
         quote! { 1 }
     } else {
         let depth_checks = map_variant_arms(

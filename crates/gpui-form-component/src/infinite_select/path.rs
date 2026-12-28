@@ -394,27 +394,17 @@ impl Error for InfiniteSelectPathError {}
 pub fn build_from_path<T: InfiniteSelectValue>(
     path: &InfiniteSelectPath,
 ) -> Result<T, InfiniteSelectPathError> {
-    if path.is_empty() {
+    let Some((&root_index, child_indices)) = path.indices().split_first() else {
         return Err(InfiniteSelectPathError::empty());
-    }
-
-    let variants = T::variants();
-    let root_index = path
-        .get(0)
-        .expect("non-empty paths include the root selection");
-    let Some(mut current_value) = variants.get(root_index).cloned() else {
-        return Err(InfiniteSelectPathError::invalid_index(
-            0,
-            root_index,
-            variants.len(),
-        ));
     };
+    let mut variants = T::variants();
+    let mut current_value = variants
+        .try_remove(root_index)
+        .ok_or_else(|| InfiniteSelectPathError::invalid_index(0, root_index, variants.len()))?;
 
-    for depth in 1..path.len() {
-        let index = path
-            .get(depth)
-            .expect("path length guarantees a selection at each iterated depth");
-        let values = current_value.child_values_at_depth(depth - 1);
+    for (parent_depth, &index) in child_indices.iter().enumerate() {
+        let depth = parent_depth + 1;
+        let mut values = current_value.child_values_at_depth(parent_depth);
 
         if values.is_empty() {
             return Err(InfiniteSelectPathError::missing_selection_options(
@@ -423,15 +413,9 @@ pub fn build_from_path<T: InfiniteSelectValue>(
             ));
         }
 
-        let Some(value) = values.get(index) else {
-            return Err(InfiniteSelectPathError::invalid_index(
-                depth,
-                index,
-                values.len(),
-            ));
-        };
-
-        current_value = value.clone();
+        current_value = values
+            .try_remove(index)
+            .ok_or_else(|| InfiniteSelectPathError::invalid_index(depth, index, values.len()))?;
     }
 
     Ok(current_value)
@@ -441,13 +425,10 @@ pub fn build_from_path<T: InfiniteSelectValue>(
 pub fn build_from_key_path<T: InfiniteSelectValue>(
     path: &InfiniteSelectKeyPath,
 ) -> Result<T, InfiniteSelectPathError> {
-    if path.is_empty() {
+    let Some((root_key, child_keys)) = path.keys().split_first() else {
         return Err(InfiniteSelectPathError::empty());
-    }
+    };
 
-    let root_key = path
-        .get(0)
-        .expect("non-empty key paths include the root selection");
     let variants = T::variants();
     let Some(mut current_value) = variants
         .iter()
@@ -464,30 +445,25 @@ pub fn build_from_key_path<T: InfiniteSelectValue>(
         ));
     };
 
-    for depth in 1..path.len() {
-        let key = path
-            .get(depth)
-            .expect("path length guarantees a selection at each iterated depth");
-        let values = current_value.child_values_at_depth(depth - 1);
+    for (parent_depth, key) in child_keys.iter().enumerate() {
+        let depth = parent_depth + 1;
+        let values = current_value.child_values_at_depth(parent_depth);
 
         if values.is_empty() {
             return Err(InfiniteSelectPathError::missing_selection_options(
                 depth,
-                InfiniteSelectPathSegment::Key(key.to_string()),
+                InfiniteSelectPathSegment::Key(key.clone()),
             ));
         }
 
-        let available_keys: Vec<String> = values
+        let Some(value) = values
             .iter()
-            .filter_map(|value| value.selection_key_path().get(depth).map(str::to_string))
-            .collect();
-
-        let Some(value) = values.iter().find(|value| {
-            value
-                .selection_key_path()
-                .get(depth)
-                .is_some_and(|candidate| candidate == key)
-        }) else {
+            .find(|value| value.selection_key_path().get(depth) == Some(key.as_str()))
+        else {
+            let available_keys = values
+                .iter()
+                .filter_map(|value| value.selection_key_path().get(depth).map(str::to_string))
+                .collect();
             return Err(InfiniteSelectPathError::unknown_key(
                 depth,
                 key,

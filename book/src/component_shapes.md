@@ -65,7 +65,7 @@ Enable the form-shape implementations and derives you use:
 
 ```toml
 [dependencies]
-gpui-form-component = { version = "0.12", features = ["component-shape", "derive"] }
+gpui-form-component = { version = "0.13", features = ["component-shape", "derive"] }
 ```
 
 | Need | Shape | Requirement |
@@ -80,6 +80,7 @@ localizer, call `i18n.localize_message(&message)` and
 `MyType::localize_label(&i18n)`. Import `FluentLocalizerExt` for a generic
 localizer and `FluentLabel` for type labels.
 
+An infinite-select leaf can be a unit, empty tuple, or empty struct variant.
 Nested infinite-select payload types must implement `Default`. Every variant
 needs a selection path. Keys default to variant names. To keep a stable key
 across renames, set `#[tuple_enum(key = "stable-name")]` on the variant. Choose

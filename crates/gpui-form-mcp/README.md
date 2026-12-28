@@ -8,7 +8,7 @@ for generated `gpui-form` holders. Applications normally enable `mcp` on
 the [`gpui-form` facade][gpui-form]; depend directly on this experimental crate
 when composing an existing MCP host.
 
-Requires Rust 1.100 or newer.
+Requires Rust 1.101 or newer.
 
 ## Overview
 

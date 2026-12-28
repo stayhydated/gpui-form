@@ -8,7 +8,6 @@ use gpui_form_component::infinite_select::{
 };
 use gpui_form_component_derive::InfiniteSelect;
 #[cfg(feature = "component-shape")]
-#[cfg(feature = "component-shape")]
 use gpui_kit::component::select::{SelectDelegate, SelectItem as _};
 
 #[test]
@@ -174,6 +173,31 @@ fn child_variant_names_and_variants_are_reported() {
 }
 
 #[test]
+fn fieldless_variants_round_trip_as_leaves() {
+    #[derive(Clone, Debug, Default, InfiniteSelect, PartialEq)]
+    enum Leaf {
+        #[default]
+        Unit,
+        Tuple(),
+        Struct {},
+    }
+
+    let leaves = [Leaf::Unit, Leaf::Tuple(), Leaf::Struct {}];
+    assert_eq!(Leaf::variants(), leaves);
+    for leaf in leaves {
+        assert!(!leaf.has_inner());
+        assert_eq!(
+            build_from_path::<Leaf>(&leaf.selection_path()).unwrap(),
+            leaf
+        );
+        assert_eq!(
+            build_from_key_path::<Leaf>(&leaf.selection_key_path()).unwrap(),
+            leaf
+        );
+    }
+}
+
+#[test]
 fn set_child_by_index_updates_the_nested_value() {
     let updated = Country::Usa(UsaState::default())
         .set_child_by_index(1)
@@ -183,6 +207,18 @@ fn set_child_by_index_updates_the_nested_value() {
         Country::Usa(state) => assert_eq!(state.variant_name(), "Texas"),
         Country::Canada { .. } => panic!("expected Usa variant"),
     }
+}
+
+#[test]
+fn child_index_paths_check_each_segment() {
+    let usa = Country::default();
+    assert_eq!(
+        usa.set_child_by_path(&[1, 2]),
+        Some(Country::Usa(UsaState::Texas(TexasCity::Austin)))
+    );
+    assert_eq!(usa.set_child_by_path(&[]), None);
+    assert_eq!(usa.set_child_by_path(&[1, usize::MAX]), None);
+    assert_eq!(usa.set_child_by_index(usize::MAX), None);
 }
 
 #[test]
@@ -247,6 +283,18 @@ fn build_from_path_reports_typed_errors() {
     assert_eq!(error.depth(), 0);
     assert_eq!(error.segment(), None);
     assert_eq!(error.reason(), &InfiniteSelectPathErrorReason::EmptyPath);
+
+    let invalid_root = InfiniteSelectPath::with_indices(vec![usize::MAX]);
+    let error = build_from_path::<Country>(&invalid_root).expect_err("invalid root should fail");
+    assert_eq!(error.depth(), 0);
+    assert_eq!(
+        error.segment(),
+        Some(&InfiniteSelectPathSegment::Index(usize::MAX))
+    );
+    assert_eq!(
+        error.reason(),
+        &InfiniteSelectPathErrorReason::InvalidIndex { option_count: 2 }
+    );
 
     let invalid_path = InfiniteSelectPath::with_indices(vec![0, 99]);
     let error = build_from_path::<Country>(&invalid_path).expect_err("invalid child should fail");
