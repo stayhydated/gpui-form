@@ -204,34 +204,35 @@ impl FormLayout for StorybookLayout {
                 },
             )
         };
-        let disableable_import = if *is_empty {
-            quote! {}
-        } else {
-            quote! { use gpui_kit::component::Disableable as _; }
-        };
+        // Hidden fields keep the actions and preview, but generate no widget imports.
+        let has_widgets = !component_creations.is_empty();
+        let action_imports = (!*is_empty).then(|| {
+            let helpers = (!has_widgets).then(|| {
+                quote! {
+                    use gpui_kit::div;
+                    use gpui_kit::component::form::field;
+                    use gpui_kit::prelude::FluentBuilder as _;
+                }
+            });
+            quote! {
+                #helpers
+                use gpui_kit::component::Disableable as _;
+                use some_lib::structs::form_action::FormAction;
+            }
+        });
 
-        let form_action_import = if *is_empty {
-            quote! {}
+        let (form_fields_struct_field, fields_init, new_window_arg) = if has_widgets {
+            (
+                quote! { fields: #form_fields_ident, },
+                fields_init.to_token_stream(),
+                quote! { window },
+            )
         } else {
-            quote! { use some_lib::structs::form_action::FormAction; }
-        };
-
-        let form_fields_struct_field = if *is_empty {
-            quote! { _fields: #form_fields_ident, }
-        } else {
-            quote! { fields: #form_fields_ident, }
-        };
-
-        let fields_init = if *is_empty {
-            quote! { _fields: #form_fields_ident, }
-        } else {
-            fields_init.to_token_stream()
-        };
-
-        let new_window_arg = if *is_empty {
-            quote! { _window }
-        } else {
-            quote! { window }
+            (
+                quote! { _fields: #form_fields_ident, },
+                quote! { _fields: #form_fields_ident {}, },
+                quote! { _window },
+            )
         };
 
         let render_cx_arg = if *is_empty {
@@ -243,11 +244,10 @@ impl FormLayout for StorybookLayout {
         syn::parse2(quote! {
             #imports
             use gpui_kit::{App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, Render, Window};
-            #disableable_import
+            #action_imports
             use gpui_kit::component::separator::Separator;
             use gpui_kit::component::form::v_form;
             use gpui_kit::component::v_flex;
-            #form_action_import
 
             const CONTEXT: &str = #context_str;
 
@@ -415,5 +415,41 @@ fn main() {
         examples_dir.join("prototyping/output"),
     ] {
         generate_forms(&output_dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(gpui_form::GpuiForm)]
+    pub struct HiddenDraft {
+        #[gpui_form(hidden)]
+        pub label: String,
+        #[gpui_form(skip)]
+        pub tenant_id: u64,
+    }
+
+    #[test]
+    fn hidden_forms_still_import_the_action_row_and_preview_helpers() {
+        let draft = HiddenDraftFormValueHolder::default()
+            .into_original(42)
+            .unwrap();
+        assert_eq!(draft.tenant_id, 42);
+        let shape = inventory::iter::<GpuiFormShape>()
+            .find(|shape| shape.struct_name == "HiddenDraft")
+            .unwrap();
+        let file = FormShapeAdapter::new(shape)
+            .generate_file(&StorybookLayout)
+            .unwrap();
+        let source = prettyplease::unparse(&file);
+
+        assert!(source.contains("fn action_buttons("));
+        assert!(source.contains(".when("));
+        assert!(source.contains("use gpui_kit::div;"));
+        assert!(source.contains("use gpui_kit::component::form::field;"));
+        assert!(source.contains("use gpui_kit::prelude::FluentBuilder as _;"));
+        assert!(source.contains("fn new(_window:"));
+        assert!(source.contains("_fields: HiddenDraftFormFields"));
     }
 }

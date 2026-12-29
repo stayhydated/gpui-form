@@ -1,5 +1,59 @@
 use super::*;
 
+#[derive(GpuiForm)]
+#[gpui_form(empty, mcp(name = "ping"))]
+pub struct Ping;
+
+#[test]
+fn empty_form_accepts_no_arguments_and_rejects_unknown_edits() {
+    let mut server = test_server();
+    form::<Ping>(&mut server)
+        .model_with_editor(|Ping| Ok::<_, String>(object_response(json!({"pong": true}))))
+        .unwrap();
+    let tools = editor_tool_names(Ping::descriptor());
+    let opened = server
+        .call_tool(&tools.open, Some(json!({})))
+        .structured_content
+        .unwrap();
+    assert_eq!(opened["fields"], json!([]));
+    assert_eq!(opened["valid"], true);
+    let id = &opened["session_id"];
+    let patch = server.call_tool(
+        &tools.patch,
+        Some(json!({"session_id": id, "values": {"unexpected": true}})),
+    );
+    assert_eq!(patch.is_error, Some(true));
+    let submitted = server.call_tool(
+        &tools.submit,
+        Some(json!({"session_id": id, "expected_revision": 0})),
+    );
+    assert_eq!(submitted.structured_content, Some(json!({"pong": true})));
+}
+
+#[derive(GpuiForm)]
+#[gpui_form(mcp(name = "current_user"))]
+pub struct CurrentUser {
+    #[gpui_form(skip)]
+    id: u64,
+}
+
+#[test]
+fn skipped_only_form_keeps_context_out_of_the_tool_input() {
+    let mut server = test_server();
+    form::<CurrentUser>(&mut server)
+        .holder(|holder| {
+            holder
+                .into_original(42)
+                .map(|user| object_response(json!({"id": user.id})))
+        })
+        .unwrap();
+    assert!(CurrentUser::descriptor().fields().is_empty());
+    let submitted = server.call_tool("current_user", Some(json!({})));
+    assert_eq!(submitted.structured_content, Some(json!({"id": 42})));
+    let unexpected = server.call_tool("current_user", Some(json!({"id": 7})));
+    assert_eq!(unexpected.is_error, Some(true));
+}
+
 #[test]
 fn async_editor_submit_does_not_close_session_if_revision_changes_before_success() {
     let (started_tx, started_rx) = mpsc::channel();

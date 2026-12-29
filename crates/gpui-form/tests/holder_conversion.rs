@@ -164,6 +164,96 @@ pub struct SevenSkippedFields {
 }
 
 #[test]
+fn skipped_borrows_preserve_the_holder_lifetime_without_storing_the_context() {
+    #[derive(GpuiForm)]
+    #[gpui_form(no_inventory)]
+    struct ContextOnly<'ctx> {
+        #[gpui_form(skip)]
+        tenant: &'ctx str,
+    }
+
+    let tenant = String::from("support");
+    let holder: ContextOnlyFormValueHolder<'_> = ContextOnlyFormValueHolder::default();
+    assert!(holder.present_fields().is_empty());
+    let model = holder.clone().into_original(&tenant).unwrap();
+    assert_eq!(model.tenant, "support");
+    let restored = ContextOnlyFormValueHolder::from(model);
+    assert_eq!(restored.into_original("billing").unwrap().tenant, "billing");
+}
+
+#[test]
+fn snapshots_only_require_generics_used_by_their_values() {
+    #[derive(GpuiForm)]
+    #[gpui_form(no_inventory)]
+    struct Draft<'ctx, 'value: 'ctx, T: Default + 'ctx, C>
+    where
+        C: 'ctx,
+    {
+        #[gpui_form(hidden)]
+        label: &'value str,
+        #[gpui_form(hidden)]
+        value: T,
+        #[gpui_form(skip)]
+        context: &'ctx C,
+    }
+
+    struct Context;
+    let context = Context;
+    let holder: DraftFormValueHolder<'_, '_, u32, Context> = DraftFormValueHolder::builder()
+        .label("qty")
+        .value(3)
+        .build();
+    let fields: Vec<DraftFormValueHolderPresentField<'_, '_, u32>> = holder.present_fields();
+    assert_eq!(format!("{fields:?}"), r#"[Label("qty"), Value(3)]"#);
+    for field in &fields {
+        match field {
+            DraftFormValueHolderPresentField::Label(label) => assert_eq!(**label, "qty"),
+            DraftFormValueHolderPresentField::Value(value) => assert_eq!(**value, 3),
+        }
+    }
+    let model = holder.clone().into_original(&context).unwrap();
+    assert!(std::ptr::eq(model.context, &context));
+    assert_eq!((model.label, model.value), ("qty", 3));
+}
+
+#[test]
+fn snapshots_keep_bounds_needed_for_associated_types() {
+    #[derive(GpuiForm)]
+    #[gpui_form(no_inventory)]
+    struct Projected<'ctx, T>
+    where
+        T: Iterator<Item: Default + std::fmt::Debug> + 'ctx,
+    {
+        #[gpui_form(hidden)]
+        value: T::Item,
+        #[gpui_form(skip)]
+        context: &'ctx T,
+    }
+
+    let range = 1..5;
+    let holder = ProjectedFormValueHolder::<std::ops::Range<u32>>::default();
+    assert_eq!(format!("{:?}", holder.present_fields()), "[Value(0)]");
+    let model = holder.into_original(&range).unwrap();
+    assert_eq!((model.value, model.context), (0, &range));
+}
+
+#[test]
+fn shared_lifetimes_keep_existing_holder_literals_valid() {
+    #[derive(GpuiForm)]
+    #[gpui_form(no_inventory)]
+    struct Shared<'a> {
+        #[gpui_form(hidden)]
+        name: &'a str,
+        #[gpui_form(skip)]
+        tenant: &'a str,
+    }
+
+    let holder = SharedFormValueHolder { name: "Ada" };
+    let model = holder.into_original("billing").unwrap();
+    assert_eq!((model.name, model.tenant), ("Ada", "billing"));
+}
+
+#[test]
 fn reconstructs_edited_holder_with_six_application_owned_fields() {
     let model = SixSkippedFieldsFormValueHolder {
         value: "edited".to_string(),

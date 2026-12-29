@@ -3,6 +3,8 @@
 Field intents decide which values render, which values stay in the generated
 holder, and which values the application must supply during reconstruction.
 Every field in a non-empty form must choose exactly one intent.
+For a struct with no fields, add `#[gpui_form(empty)]`. If every field belongs
+to the application, mark each one with `#[gpui_form(skip)]`.
 
 | Intent | Generated component | Stored in holder | Reconstruction |
 |---|---:|---:|---|
@@ -59,10 +61,16 @@ Use `skip` for source fields the form does not own:
 created_by: UserId,
 ```
 
-Reconstruct a skipped-field model by passing those values to
-`holder.into_original(created_by, ...)`. If another field can fail conversion,
-the same method returns `Result<Model, Error>`. `holder.present_fields()`
-provides a typed snapshot of the editable fields for preview or diagnostic UI.
+Pass skipped values to `holder.into_original(created_by, ...)` in declaration
+order. The method always returns `Result<Model, Error>`, even when every
+field is skipped. Use `holder.present_fields()` for a typed snapshot of the
+component and hidden values in a preview or diagnostic UI.
+
+For a generic form with `#[gpui_form(no_inventory)]`, the holder keeps the
+model's lifetimes and type parameters even when only skipped fields use them.
+For example, if `tenant: &'ctx str` is skipped, create the holder with
+`default()` or its builder and pass `tenant` to `into_original(tenant)`.
+The snapshot omits the skipped context.
 
 Do not combine `skip` with `component` or `hidden` on the same field.
 

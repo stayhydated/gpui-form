@@ -19,7 +19,8 @@ application includes stories.
 
 The `GpuiForm` derive generates typed field identities, GPUI entity storage,
 component constructors, and a form value holder. Every field uses exactly one
-`component(...)`, `hidden`, or `skip` intent.
+`component(...)`, `hidden`, or `skip` intent. Use `#[gpui_form(empty)]` on a
+struct without fields.
 
 ## Crates
 

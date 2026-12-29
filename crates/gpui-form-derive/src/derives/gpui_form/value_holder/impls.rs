@@ -8,6 +8,7 @@ use super::*;
 pub(super) fn generate_default_impl(
     context: &DeriveContext,
     fields: &[&HolderFieldIr],
+    marker_init: Option<&TokenStream>,
     struct_name: &syn::Ident,
     impl_generics: TokenStream,
     ty_generics: TokenStream,
@@ -43,6 +44,7 @@ pub(super) fn generate_default_impl(
         impl #impl_generics ::core::default::Default for #struct_name #ty_generics #where_clause {
             fn default() -> Self {
                 Self {
+                    #marker_init
                     #(#default_fields),*
                 }
             }
@@ -69,6 +71,7 @@ fn add_field_trait_bounds(
 pub(super) fn generate_clone_impl(
     context: &DeriveContext,
     fields: &[&HolderFieldIr],
+    marker_init: Option<&TokenStream>,
     struct_name: &syn::Ident,
     impl_generics: TokenStream,
     ty_generics: TokenStream,
@@ -94,6 +97,7 @@ pub(super) fn generate_clone_impl(
         impl #impl_generics ::core::clone::Clone for #struct_name #ty_generics #where_clause {
             fn clone(&self) -> Self {
                 Self {
+                    #marker_init
                     #(#clone_fields),*
                 }
             }

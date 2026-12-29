@@ -42,7 +42,7 @@ pub struct FormParts {
     pub subscription_calls: SubscriptionPlan,
     /// Post-subscription setup (e.g. populating initial field values).
     pub post_subscription_init: PostSubscriptionInitPlan,
-    /// `let validation_errors = ...` binding; empty when koruma is disabled.
+    /// `let validation_errors = ...` binding for component rows when Koruma is enabled.
     pub validation_binding: ValidationPlan,
     /// `_subscriptions: Vec<Subscription>,` struct field; empty when no subscriptions.
     pub subscriptions_field: ConditionalFragment,

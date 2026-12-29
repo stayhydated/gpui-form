@@ -31,7 +31,7 @@ impl gpui_storybook::Story for EmptyForm {
 impl EmptyForm {
     fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
-            _fields: EmptyFormFields,
+            _fields: EmptyFormFields {},
             focus_handle: cx.focus_handle(),
         }
     }

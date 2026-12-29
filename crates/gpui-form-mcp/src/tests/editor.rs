@@ -104,10 +104,6 @@ fn editor_schema_helpers_publish_typed_protocol_contracts() {
     assert_eq!(close_all["properties"]["form"]["const"], "reserve_booking");
     assert_eq!(close_all["properties"]["form_name"]["const"], "Booking");
 
-    let empty_fields = crate::edit_session_fields_output_schema(&[]);
-    assert_eq!(empty_fields["type"], "array");
-    assert_eq!(empty_fields["items"]["type"], "object");
-
     let issue = crate::validation_issue_schema();
     assert_eq!(
         issue["properties"]["scope"]["enum"],
@@ -123,4 +119,23 @@ fn editor_schema_helpers_publish_typed_protocol_contracts() {
         crate::session_idle_timeout_schema()["anyOf"][0]["minimum"],
         0
     );
+}
+
+#[test]
+fn editors_without_fields_only_allow_empty_field_lists() {
+    let patch = crate::patch_editor_input_schema(&[]);
+    let snapshot = crate::edit_session_snapshot_output_schema(&[]);
+    for names in [
+        &patch["properties"]["clear"],
+        &snapshot["properties"]["present_fields"],
+        &snapshot["properties"]["missing_required"],
+    ] {
+        assert_eq!(names["maxItems"], 0);
+        assert_eq!(names["items"]["type"], "string");
+        assert!(names["items"].get("enum").is_none());
+    }
+    let fields = &snapshot["properties"]["fields"];
+    assert_eq!(fields["type"], "array");
+    assert_eq!(fields["items"]["type"], "object");
+    assert_eq!(fields["maxItems"], 0);
 }

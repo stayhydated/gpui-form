@@ -70,14 +70,13 @@ const VALIDATION_FRAGMENT_IMPORTS: &[ImportItem] = &[ImportItem::aliased(
 
 const SUBSCRIPTION_IMPORTS: &[ImportItem] = &[ImportItem::path("gpui_kit::Subscription")];
 
-struct GeneratedField<'a> {
+struct GeneratedField {
     imports: Vec<ImportItem>,
     cx_new_call: ComponentCreation,
     field_initializer: FieldInitializer,
     render_child: RenderFieldPlan,
     subscription: GeneratedSubscription,
     post_subscription_initialization: PostSubscriptionInitPlan,
-    _resolved: ResolvedField<'a>,
 }
 
 fn map_resolve_error(error: ResolveError) -> PrototypingError {
@@ -245,38 +244,35 @@ impl<'a> FormShapeAdapter<'a> {
     fn collect_fields(
         &self,
         resolved_shape: &ResolvedGpuiFormShape<'a>,
-    ) -> PrototypingResult<Vec<GeneratedField<'a>>> {
+    ) -> PrototypingResult<Vec<GeneratedField>> {
         let options = self.field_options();
         resolved_shape
             .fields()
             .iter()
             .filter(|field| field.is_component())
             .map(|resolved| {
-                let resolved = resolved.clone();
                 let generator = field_generator();
-                let imports = generator.generate_imports(&resolved);
 
                 Ok(GeneratedField {
-                    imports,
-                    cx_new_call: generator.generate_cx_new_call(&resolved, self.shape_data)?,
+                    imports: generator.generate_imports(resolved),
+                    cx_new_call: generator.generate_cx_new_call(resolved, self.shape_data)?,
                     field_initializer: generator
-                        .generate_field_initializers(&resolved, self.shape_data)?,
+                        .generate_field_initializers(resolved, self.shape_data)?,
                     render_child: generator
-                        .generate_render_child(&resolved, self.shape_data, &options)?
+                        .generate_render_child(resolved, self.shape_data, &options)?
                         .into(),
                     subscription: generator.generate_subscription(
-                        &resolved,
+                        resolved,
                         self.shape_data,
                         &options,
                     )?,
                     post_subscription_initialization: generator
                         .generate_post_subscription_initialization(
-                            &resolved,
+                            resolved,
                             self.shape_data,
                             &options,
                         )?
                         .into(),
-                    _resolved: resolved,
                 })
             })
             .collect()
@@ -287,11 +283,11 @@ impl<'a> FormShapeAdapter<'a> {
         set.extend_items(FRAGMENT_IMPORTS);
         if has_components {
             set.extend_items(FIELD_FRAGMENT_IMPORTS);
-        }
-        if self.shape_data.has_validations()
-            || (has_components && self.additional_validation_message_renderer.is_some())
-        {
-            set.extend_items(VALIDATION_FRAGMENT_IMPORTS);
+            if self.shape_data.has_validations()
+                || self.additional_validation_message_renderer.is_some()
+            {
+                set.extend_items(VALIDATION_FRAGMENT_IMPORTS);
+            }
         }
         set
     }
@@ -365,11 +361,8 @@ impl<'a> FormShapeAdapter<'a> {
                 .map(|field| field.field_initializer.clone())
                 .collect(),
         );
-        let field_initializer_tokens: TokenStream = field_initializers
-            .items()
-            .iter()
-            .map(quote::ToTokens::to_token_stream)
-            .collect();
+        // Braces work for both unit forms and named forms with only skipped fields.
+        let fields_init = quote! { fields: #form_fields_ident { #field_initializers }, };
         let render_children: TokenStream = generated_fields
             .iter()
             .map(|field| field.render_child.to_token_stream())
@@ -386,30 +379,18 @@ impl<'a> FormShapeAdapter<'a> {
                 .flat_map(|field| field.subscription.handlers.iter().cloned())
                 .collect(),
         );
-        let subscription_call_items: Vec<TokenStream> = subscription_calls
-            .items()
-            .iter()
-            .map(quote::ToTokens::to_token_stream)
-            .collect();
-        let subscription_call_tokens = if subscription_call_items.is_empty() {
-            quote! {}
-        } else {
-            quote! {
-                let mut _subscriptions = vec![#(#subscription_call_items),*];
-            }
-        };
         let post_subscription_init: TokenStream = generated_fields
             .iter()
             .map(|field| field.post_subscription_initialization.to_token_stream())
             .collect();
 
-        let validation_binding = if has_koruma {
+        let validation_binding = if has_koruma && !generated_fields.is_empty() {
             quote! { let validation_errors = self.current_data.validate().err(); }
         } else {
             quote! {}
         };
 
-        let (subscriptions_field, subscriptions_init) = if subscription_call_tokens.is_empty() {
+        let (subscriptions_field, subscriptions_init) = if subscription_calls.is_empty() {
             (quote! {}, quote! {})
         } else {
             (
@@ -418,57 +399,45 @@ impl<'a> FormShapeAdapter<'a> {
             )
         };
 
-        let (current_data_field, current_data_let, current_data_init, fields_init, debug_child) =
-            if is_empty {
-                (
-                    quote! {},
-                    quote! {},
-                    quote! {},
-                    quote! { fields: #form_fields_ident, },
-                    quote! {},
-                )
+        let (current_data_field, current_data_let, current_data_init, debug_child) = if is_empty {
+            (quote! {}, quote! {}, quote! {}, quote! {})
+        } else {
+            let into_original_debug_child = if has_skipped_fields {
+                quote! {
+                    .child(format!(
+                        "into_original: incomplete; present_fields: {:?}",
+                        self.current_data.present_fields()
+                    ))
+                }
+            } else if matches!(
+                holder_conversion_shape,
+                HolderConversionShape::FallibleRequired
+            ) {
+                quote! {
+                    .child(format!(
+                        "try_into_original: {:?}",
+                        self.current_data.clone().try_into_original()
+                    ))
+                }
             } else {
-                let into_original_debug_child = if has_skipped_fields {
-                    quote! {
-                        .child(format!(
-                            "into_original: incomplete; present_fields: {:?}",
-                            self.current_data.present_fields()
-                        ))
-                    }
-                } else if matches!(
-                    holder_conversion_shape,
-                    HolderConversionShape::FallibleRequired
-                ) {
-                    quote! {
-                        .child(format!(
-                            "try_into_original: {:?}",
-                            self.current_data.clone().try_into_original()
-                        ))
-                    }
-                } else {
-                    quote! {
-                        .child(format!(
-                            "into_original: {:?}",
-                            self.current_data.clone().into_original()
-                        ))
-                    }
-                };
-
-                (
-                    quote! { current_data: #form_value_holder_ident, },
-                    quote! { let current_data = #form_value_holder_ident::default(); },
-                    quote! { current_data, },
-                    quote! {
-                        fields: #form_fields_ident {
-                            #field_initializer_tokens
-                        },
-                    },
-                    quote! {
-                        .child(format!("value_holder: {:?}", self.current_data))
-                        #into_original_debug_child
-                    },
-                )
+                quote! {
+                    .child(format!(
+                        "into_original: {:?}",
+                        self.current_data.clone().into_original()
+                    ))
+                }
             };
+
+            (
+                quote! { current_data: #form_value_holder_ident, },
+                quote! { let current_data = #form_value_holder_ident::default(); },
+                quote! { current_data, },
+                quote! {
+                    .child(format!("value_holder: {:?}", self.current_data))
+                    #into_original_debug_child
+                },
+            )
+        };
 
         let replace_current_data_fn = if is_empty {
             quote! {}
@@ -487,11 +456,11 @@ impl<'a> FormShapeAdapter<'a> {
         };
 
         let mut collected_imports = self.fragment_imports(!generated_fields.is_empty());
-        if !subscription_call_items.is_empty() {
+        if !subscription_calls.is_empty() {
             collected_imports.extend_items(SUBSCRIPTION_IMPORTS);
         }
-        for field in &generated_fields {
-            collected_imports.extend(field.imports.clone());
+        for field in generated_fields {
+            collected_imports.extend(field.imports);
         }
         let collected_imports = collected_imports.to_token_stream();
         let imports = quote! {

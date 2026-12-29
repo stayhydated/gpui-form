@@ -10,6 +10,7 @@ use crate::implementations::{
 use gpui_form_schema::registry::{
     ComponentFieldName, FieldComponentVariant, FieldValuePresence, FieldValueSpec, FieldVariant,
     GpuiFormShape, HolderConversionMetadata, HolderConversionShape, RustPath, RustType,
+    ValidationRuleId,
 };
 use quote::{ToTokens as _, quote};
 
@@ -183,6 +184,30 @@ fn adapter_hooks_and_layout_generation_work_for_empty_forms() {
 
     let generated = adapter.generate_file(&MinimalLayout).unwrap();
     assert!(prettyplease::unparse(&generated).contains("pub struct EmptyDemoForm;"));
+}
+
+#[test]
+fn skipped_only_forms_initialize_named_fields_without_a_holder() {
+    const SHAPE: GpuiFormShape = GpuiFormShape::new(
+        "ContextOnly",
+        &[],
+        RustPath::from_macro_tokens_unchecked("some_lib::context"),
+        true,
+    )
+    .with_holder_conversion(HolderConversionMetadata::new(
+        HolderConversionShape::NeedsSkippedFields,
+        true,
+    ));
+
+    let parts = FormShapeAdapter::new(&SHAPE).parts().unwrap();
+    assert!(parts.is_empty);
+    assert!(parts.has_skipped_fields);
+    assert_eq!(
+        compact(&parts.fields_init.to_string()),
+        "fields:ContextOnlyFormFields{},"
+    );
+    assert!(parts.current_data_field.is_empty());
+    assert!(parts.validation_binding.is_empty());
 }
 
 #[test]
@@ -459,6 +484,30 @@ fn required_imports_only_include_subscription_when_needed() {
         !compact.contains("usegpui_kit::Subscription;"),
         "subscription import should be omitted when no generated subscriptions exist: {compact}"
     );
+}
+
+#[test]
+fn hidden_validation_does_not_generate_widget_errors_or_theme_imports() {
+    const SHAPE: GpuiFormShape = GpuiFormShape::new(
+        "HiddenDraft",
+        &[FieldVariant::hidden_for_field(
+            "label",
+            value_spec("String", FieldValuePresence::DirectStorage)
+                .with_validations(&[ValidationRuleId::Required]),
+        )],
+        RustPath::from_macro_tokens_unchecked("some_lib::demo"),
+        true,
+    );
+    let adapter = FormShapeAdapter::new(&SHAPE);
+    let parts = adapter.parts().unwrap();
+    assert!(!parts.current_data_field.is_empty());
+    assert!(parts.validation_binding.is_empty());
+    for imports in [
+        adapter.required_imports().unwrap().to_token_stream(),
+        parts.imports.to_token_stream(),
+    ] {
+        assert!(!imports.to_string().contains("ActiveTheme"));
+    }
 }
 
 #[test]

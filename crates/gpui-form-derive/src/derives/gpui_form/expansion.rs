@@ -251,7 +251,21 @@ pub fn expand_gpui_form(
 
     let koruma_options = parsed.koruma.as_ref().map(|k| k.0.clone());
 
+    let darling::ast::Data::Struct(data) = &parsed.data else {
+        return syn::Error::new_spanned(
+            &derive_input,
+            "`#[derive(GpuiForm)]` only supports named and unit structs",
+        )
+        .to_compile_error();
+    };
     if parsed.empty.is_some() {
+        if let Some(field) = data.fields.first() {
+            return syn::Error::new_spanned(
+                &field.context.field_ident,
+                "`#[gpui_form(empty)]` requires a struct without fields. Remove `empty` to include this field",
+            )
+            .to_compile_error();
+        }
         let enable_koruma = koruma_options.is_some();
         let enable_koruma_fluent = koruma_options.as_ref().map(|k| k.fluent).unwrap_or(false);
         let empty_fields: Vec<FieldPlan> = Vec::new();
@@ -328,18 +342,7 @@ pub fn expand_gpui_form(
         };
     }
 
-    let fields_iter = match &parsed.data {
-        darling::ast::Data::Struct(s) => &s.fields,
-        _ => {
-            return syn::Error::new_spanned(
-                &derive_input,
-                "`#[derive(GpuiForm)]` only supports named structs",
-            )
-            .to_compile_error();
-        },
-    };
-
-    if fields_iter.is_empty() {
+    if data.fields.is_empty() {
         return syn::Error::new_spanned(
             &derive_input,
             format!(

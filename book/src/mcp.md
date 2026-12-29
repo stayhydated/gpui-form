@@ -83,6 +83,10 @@ Use the source model parameter for normal submission. When a form has skipped
 fields, accept its generated `*FormValueHolder` so application code can supply
 the skipped context.
 
+For a tool with no input fields, use `#[gpui_form(empty, mcp)]` on a
+fieldless struct and submit `{}`. A form with only skipped fields also accepts
+`{}`. Its handler supplies the skipped values to `holder.into_original(...)`.
+
 ## Share application context
 
 For several forms that submit through the same state:
