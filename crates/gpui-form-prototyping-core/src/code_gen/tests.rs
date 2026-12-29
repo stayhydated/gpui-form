@@ -186,6 +186,30 @@ fn adapter_hooks_and_layout_generation_work_for_empty_forms() {
 }
 
 #[test]
+fn skipped_only_forms_initialize_named_fields_without_a_holder() {
+    const SHAPE: GpuiFormShape = GpuiFormShape::new(
+        "ContextOnly",
+        &[],
+        RustPath::from_macro_tokens_unchecked("some_lib::context"),
+        true,
+    )
+    .with_holder_conversion(HolderConversionMetadata::new(
+        HolderConversionShape::NeedsSkippedFields,
+        true,
+    ));
+
+    let parts = FormShapeAdapter::new(&SHAPE).parts().unwrap();
+    assert!(parts.is_empty);
+    assert!(parts.has_skipped_fields);
+    assert_eq!(
+        compact(&parts.fields_init.to_string()),
+        "fields:ContextOnlyFormFields{},"
+    );
+    assert!(parts.current_data_field.is_empty());
+    assert!(parts.validation_binding.is_empty());
+}
+
+#[test]
 fn parts_return_error_for_invalid_source_module_path() {
     const SHAPE: GpuiFormShape = GpuiFormShape::new(
         "Demo",

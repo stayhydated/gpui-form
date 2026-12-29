@@ -47,6 +47,10 @@ let holder = ProfileFormValueHolder::from(Profile {
 assert_eq!(holder.into_original().display_name, "Ada");
 ```
 
+For fields marked `#[gpui_form(skip)]`, pass the application-owned values to
+`holder.into_original(...)` in declaration order and handle the returned
+`Result`. A struct without fields uses `#[gpui_form(empty)]`.
+
 The [maintained form gallery][gallery] supplies component models and complete
 GPUI views. The [API reference][api] describes the facade exports.
 

@@ -208,7 +208,8 @@ pub(crate) fn edit_session_fields_output_schema(fields: &[McpField]) -> McpSchem
         return component_shape_mcp::array_schema(component_shape_mcp::object_schema(
             McpSchemaProperties::new(),
             std::iter::empty::<&str>(),
-        ));
+        ))
+        .with_max_items(0);
     }
 
     component_shape_mcp::array_schema(McpSchema::one_of(
@@ -290,6 +291,9 @@ pub(crate) fn edit_session_field_output_schema(field: McpField) -> McpSchema {
 }
 
 pub(crate) fn field_name_array_schema(fields: &[McpField]) -> McpSchema {
+    if fields.is_empty() {
+        return McpSchema::array(McpSchema::string()).with_max_items(0);
+    }
     McpSchema::array(McpSchema::string().with_enum_values(fields.iter().map(|field| field.name())))
         .with_unique_items(true)
 }

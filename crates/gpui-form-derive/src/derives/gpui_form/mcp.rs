@@ -59,20 +59,14 @@ pub(super) fn generate_mcp_impl(
             })
         })
         .collect();
-    let field_decoders: Vec<TokenStream> = holder_plan
+    let field_decoders = holder_plan
         .rendered_fields()
         .iter()
-        .map(|field| field_decode_tokens(context, field.field))
-        .collect();
-    let rendered_fields: Vec<&HolderFieldIr> = holder_plan
+        .map(|field| field_decode_tokens(context, field.field));
+    let field_decode_arms = holder_plan
         .rendered_fields()
         .iter()
-        .map(|field| field.field)
-        .collect();
-    let field_decode_arms: Vec<TokenStream> = rendered_fields
-        .iter()
-        .map(|field| field_decode_arm_tokens(context, field))
-        .collect();
+        .map(|field| field_decode_arm_tokens(context, field.field));
 
     let validation_issue_extractors: Vec<TokenStream> = field_plans
         .iter()
@@ -394,7 +388,7 @@ pub(super) fn generate_mcp_impl(
                 value: #facade_crate::mcp::McpAny,
             ) -> Result<(), #facade_crate::mcp::McpToolError> {
                 match field {
-                    #(#field_decode_arms),*,
+                    #(#field_decode_arms,)*
                     _ => Err(#facade_crate::mcp::McpToolError::UnknownField {
                         field: field.to_string(),
                     }),

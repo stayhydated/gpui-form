@@ -80,6 +80,9 @@ Common struct attributes are:
 #[gpui_form(mcp)]
 ```
 
+Use `empty` only on a struct without fields. For a model where the application
+supplies every field, mark each one with `skip`.
+
 `no_inventory` is for generic forms or deliberate inventory exclusion. It is
 incompatible with MCP form registration.
 
@@ -159,12 +162,11 @@ Choose conversion from the form contract:
 |---|---|
 | Statically infallible, no skipped fields | `holder.into_original()` |
 | No skipped fields; fallible reverse conversion or non-optional component without a declared default | `holder.try_into_original()` |
-| Skipped source fields | `holder.into_original(skipped_value, ...)` |
+| Skipped source fields | `holder.into_original(skipped_value, ...)` returns `Result<Model, Error>` |
 
 A non-optional component without a declared default uses the checked method even with
-`DirectValueStorage`; that policy always supplies a value. For skipped-field
-forms, `into_original(...)` returns `Result` when another field needs checked
-conversion.
+`DirectValueStorage`; that policy always supplies a value. Pass skipped values
+in declaration order, even when every source field is skipped.
 
 Defaults are source-side values. With `value(...)`, initialization applies
 `from_source` before storing the default in the holder.

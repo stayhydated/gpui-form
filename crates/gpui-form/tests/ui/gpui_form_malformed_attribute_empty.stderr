@@ -1,0 +1,5 @@
+error: `#[gpui_form(empty)]` requires a struct without fields. Remove `empty` to include this field
+ --> tests/ui/gpui_form_malformed_attribute_empty.rs:7:5
+  |
+7 |     title: String,
+  |     ^^^^^

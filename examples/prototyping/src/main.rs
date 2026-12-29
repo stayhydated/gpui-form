@@ -223,7 +223,7 @@ impl FormLayout for StorybookLayout {
         };
 
         let fields_init = if *is_empty {
-            quote! { _fields: #form_fields_ident, }
+            quote! { _fields: #form_fields_ident {}, }
         } else {
             fields_init.to_token_stream()
         };

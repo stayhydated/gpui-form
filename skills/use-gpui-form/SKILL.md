@@ -41,7 +41,8 @@ for proc-macro internals, generators, releases, or repository maintenance.
 - For `Profile`, expect `ProfileFormField`, `ProfileFormFields`,
   `ProfileFormComponents`, and `ProfileFormValueHolder`.
 - Use `hidden` for holder values without widgets. Use `skip` for source values
-  the form does not own; pass skipped values to `into_original(...)`.
+  the form does not own. Pass skipped values to `into_original(...)` in
+  declaration order and handle the returned `Result`.
 - In `value(type = T, ...)`, write the base form-side type `T` rather than
   `Option<T>`. Source optionality controls holder optionality.
 - Use `into_source` for infallible reverse conversion,
