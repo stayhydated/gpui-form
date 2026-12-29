@@ -193,7 +193,9 @@ or path remapping when output belongs to another crate. Format written Rust
 with `rustfmt`. Missing render, value-binding, path, or storage metadata is a
 shape contract error; fix the shape rather than emitting placeholder UI.
 
-Generic form structs use `#[gpui_form(no_inventory)]`.
+Generic form structs use `#[gpui_form(no_inventory)]`. The holder keeps the
+model's generic parameters, including lifetimes used only by skipped fields.
+Use its builder or `default()` and supply borrowed context to `into_original`.
 
 ## MCP forms
 

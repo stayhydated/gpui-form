@@ -1,3 +1,4 @@
+mod generics;
 mod impls;
 mod present;
 mod storage;
@@ -47,6 +48,25 @@ pub(super) fn generate_value_holder(
     let rendered_field_plans = holder_plan.rendered_fields();
     let rendered_fields: Vec<&HolderFieldIr> =
         rendered_field_plans.iter().map(|plan| plan.field).collect();
+    let mut present_field_generics = original_input.generics.clone();
+    let holder_marker = if has_skipped_fields && !original_input.generics.params.is_empty() {
+        generics::retain_present_parameters(&mut present_field_generics, &rendered_fields);
+        generics::holder_marker(&original_input.generics, &rendered_fields)
+    } else {
+        None
+    };
+    let marker_field = holder_marker.as_ref().map(|(name, ty)| {
+        quote! {
+            #[doc(hidden)]
+            #[builder(skip)]
+            pub #name: #ty,
+        }
+    });
+    let marker_init = holder_marker.map(|(name, _)| {
+        quote! {
+            #name: ::core::marker::PhantomData,
+        }
+    });
     let original_ident = &original_input.ident;
     let wrapped_ident = format_ident!("{}FormValueHolder", original_ident);
     let storage_ident = wrapped_ident.clone();
@@ -262,21 +282,21 @@ pub(super) fn generate_value_holder(
     let present_field_borrows = rendered_field_plans
         .iter()
         .any(|plan| plan.present.borrows_source_value);
-    let mut present_field_generics = original_input.generics.clone();
     if present_field_borrows {
         present_field_generics.params.insert(
             0,
             syn::GenericParam::Lifetime(syn::parse_quote!('__gpui_form_present)),
         );
     }
-    let (_, present_field_ty_generics, _) = present_field_generics.split_for_impl();
+    let (_, present_field_ty_generics, present_where_clause) =
+        present_field_generics.split_for_impl();
     let present_field_variants: Vec<TokenStream> = rendered_field_plans
         .iter()
         .map(|plan| generate_present_field_variant(plan.field, &present_lifetime, &plan.present))
         .collect();
     let present_field_enum = quote! {
         #[derive(Debug)]
-        pub enum #present_field_ident #present_field_generics #where_clause {
+        pub enum #present_field_ident #present_field_generics #present_where_clause {
             #(#present_field_variants),*
         }
     };
@@ -433,6 +453,7 @@ pub(super) fn generate_value_holder(
         #derive_output
         #builder_attr
         pub struct #storage_ident #holder_declaration_generics #holder_where_clause {
+            #marker_field
             #(#field_definitions),*
         }
 
@@ -441,6 +462,7 @@ pub(super) fn generate_value_holder(
         {
             fn from(from: #original_ident #ty_generics) -> Self {
                 Self {
+                    #marker_init
                     #(#to_wrapped_fields),*
                 }
             }
@@ -466,6 +488,7 @@ pub(super) fn generate_value_holder(
     let default_impl = generate_default_impl(
         context,
         &rendered_fields,
+        marker_init.as_ref(),
         &storage_ident,
         quote! { #holder_impl_generics },
         quote! { #holder_ty_generics },
@@ -478,6 +501,7 @@ pub(super) fn generate_value_holder(
     let clone_impl = generate_clone_impl(
         context,
         &rendered_fields,
+        marker_init.as_ref(),
         &storage_ident,
         quote! { #holder_impl_generics },
         quote! { #holder_ty_generics },

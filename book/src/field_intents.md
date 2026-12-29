@@ -64,7 +64,13 @@ created_by: UserId,
 Pass skipped values to `holder.into_original(created_by, ...)` in declaration
 order. The method always returns `Result<Model, Error>`, even when every
 field is skipped. Use `holder.present_fields()` for a typed snapshot of the
-editable fields in a preview or diagnostic UI.
+component and hidden values in a preview or diagnostic UI.
+
+For a generic form with `#[gpui_form(no_inventory)]`, the holder keeps the
+model's lifetimes and type parameters even when only skipped fields use them.
+For example, if `tenant: &'ctx str` is skipped, create the holder with
+`default()` or its builder and pass `tenant` to `into_original(tenant)`.
+The snapshot omits the skipped context.
 
 Do not combine `skip` with `component` or `hidden` on the same field.
 

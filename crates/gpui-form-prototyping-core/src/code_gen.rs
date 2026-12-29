@@ -283,11 +283,11 @@ impl<'a> FormShapeAdapter<'a> {
         set.extend_items(FRAGMENT_IMPORTS);
         if has_components {
             set.extend_items(FIELD_FRAGMENT_IMPORTS);
-        }
-        if self.shape_data.has_validations()
-            || (has_components && self.additional_validation_message_renderer.is_some())
-        {
-            set.extend_items(VALIDATION_FRAGMENT_IMPORTS);
+            if self.shape_data.has_validations()
+                || self.additional_validation_message_renderer.is_some()
+            {
+                set.extend_items(VALIDATION_FRAGMENT_IMPORTS);
+            }
         }
         set
     }
@@ -384,7 +384,7 @@ impl<'a> FormShapeAdapter<'a> {
             .map(|field| field.post_subscription_initialization.to_token_stream())
             .collect();
 
-        let validation_binding = if has_koruma && !is_empty {
+        let validation_binding = if has_koruma && !generated_fields.is_empty() {
             quote! { let validation_errors = self.current_data.validate().err(); }
         } else {
             quote! {}

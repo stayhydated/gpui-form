@@ -13,6 +13,8 @@ use crate::derives::gpui_form::GpuiFormOptions;
 /// Use `#[gpui_form(empty)]` for a struct without fields. If the application
 /// supplies all values, mark each field with `#[gpui_form(skip)]` and pass
 /// the values to `holder.into_original(...)` in declaration order.
+/// On generic forms with `#[gpui_form(no_inventory)]`, the holder keeps the
+/// model's generic parameters even when only skipped fields use them.
 #[proc_macro_derive(GpuiForm, attributes(gpui_form, koruma))]
 pub fn gpui_form_derive(input: TokenStream) -> TokenStream {
     derives::gpui_form::from(
