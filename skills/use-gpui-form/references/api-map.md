@@ -15,15 +15,15 @@ Use this reference for application code that consumes `gpui-form`.
 
 ## Dependencies
 
-Use Form 0.13 with the GPUI Kit 1.0 facade and Storybook 0.12 when needed:
+Use Form 0.14 with the GPUI Kit 1.0 facade and Storybook 0.13 when needed:
 
 ```toml
 [dependencies]
 gpui-kit = "=1.0.0"
-gpui-form = "0.13"
-gpui-form-collection = "0.13"
-gpui-form-collection-derive = "0.13"
-gpui-form-component = { version = "0.13", features = ["component-shape", "derive"] }
+gpui-form = "0.14"
+gpui-form-collection = "0.14"
+gpui-form-collection-derive = "0.14"
+gpui-form-component = { version = "0.14", features = ["component-shape", "derive"] }
 ```
 
 Select only the optional crates the form uses.

@@ -23,11 +23,11 @@ jobs:
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.head_sha == github.sha)
-    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@c6c3a95e8e377d498b86c7a19211dd9fa2512a9d
+    uses: stayhydated/shared/.github/workflows/deploy-pages-compat.yml@46cebf655dca7e61e386fecf266c5abe4a356efb
     with:
       versioned-site-url: https://stayhydated.github.io/gpui-form
       versioned-release-prefix: gpui-form-v
-      versioned-helper-revision: c6c3a95e8e377d498b86c7a19211dd9fa2512a9d
+      versioned-helper-revision: 46cebf655dca7e61e386fecf266c5abe4a356efb
       versioned-skills: true
       publish-pages: ${{ github.ref == 'refs/heads/master' }}
       build-command: |
