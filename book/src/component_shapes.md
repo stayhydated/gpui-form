@@ -65,7 +65,7 @@ Enable the form-shape implementations and derives you use:
 
 ```toml
 [dependencies]
-gpui-form-component = { version = "0.13", features = ["component-shape", "derive"] }
+gpui-form-component = { version = "0.14", features = ["component-shape", "derive"] }
 ```
 
 | Need | Shape | Requirement |

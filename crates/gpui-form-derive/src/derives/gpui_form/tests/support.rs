@@ -9,6 +9,20 @@ pub(super) fn compact_tokens(tokens: &str) -> String {
     tokens.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+pub(super) fn expected_conversions(from_source: &str, into_source: &str) -> String {
+    let expected = quote! {
+        with_conversions(::gpui_form::schema::registry::ConversionMetadata::new(
+            ::core::option::Option::Some(
+                ::gpui_form::schema::registry::RustExpr::from_macro_tokens_unchecked(#from_source)
+            ),
+            ::core::option::Option::Some(
+                ::gpui_form::schema::registry::RustExpr::from_macro_tokens_unchecked(#into_source)
+            )
+        ))
+    };
+    compact_tokens(&expected.to_string())
+}
+
 pub(super) fn parse_field_after_cfg_attr_flattening(
     derive_input: DeriveInput,
     index: usize,

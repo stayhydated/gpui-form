@@ -12,8 +12,8 @@ models:
 
 ```toml
 [dependencies]
-gpui-form = { version = "0.13", features = ["inventory"] }
-gpui-form-prototyping-core = "0.13"
+gpui-form = { version = "0.14", features = ["inventory"] }
+gpui-form-prototyping-core = "0.14"
 ```
 
 The registry describes each concrete form, its field intents, component shapes,
