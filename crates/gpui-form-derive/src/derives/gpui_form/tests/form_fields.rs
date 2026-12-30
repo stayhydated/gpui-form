@@ -103,9 +103,10 @@ fn test_structured_field_attribute_grammar() {
             && compact.contains("::core::convert::Into::into(1_u64)"),
         "structured default options should be emitted for inventory and value-holder defaults: {compact}"
     );
+    let conversions = expected_conversions("|id|id.to_string()", "|id|id.parse().unwrap()");
     assert!(
         compact.contains("FieldVariant::hidden_for_field(\"account_id\",::gpui_form::schema::registry::FieldValueSpec::new(::gpui_form::schema::registry::RustType::from_macro_tokens_unchecked(\"String\"),::gpui_form::schema::registry::RustType::from_macro_tokens_unchecked(\"u64\"),::gpui_form::schema::registry::FieldValuePresence::DirectStorage)")
-            && compact.contains("with_conversions(::gpui_form::schema::registry::ConversionMetadata::new(Some(::gpui_form::schema::registry::RustExpr::from_macro_tokens_unchecked(\"|id|id.to_string()\")),Some(::gpui_form::schema::registry::RustExpr::from_macro_tokens_unchecked(\"|id|id.parse().unwrap()\"))))")
+            && compact.contains(&conversions)
             && compact.contains(".with_default(::gpui_form::schema::registry::RustExpr::from_macro_tokens_unchecked(\"1_u64\"))"),
         "hidden fields should be emitted into inventory with source/form types, conversions, direct storage, and defaults: {compact}"
     );

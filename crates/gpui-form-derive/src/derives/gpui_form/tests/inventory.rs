@@ -94,8 +94,12 @@ fn test_field_variant_metadata_records_form_value_holder_conversion_shape() {
         ),
         "FieldVariant should inherit generated value-storage policy from the shape: {compact}"
     );
+    let conversions = expected_conversions(
+        "crate::types::AccountCode::new",
+        "crate::types::AccountCode::into_string",
+    );
     assert!(
-        compact.contains("with_conversions(::gpui_form::schema::registry::ConversionMetadata::new(Some(::gpui_form::schema::registry::RustExpr::from_macro_tokens_unchecked(\"crate::types::AccountCode::new\")),Some(::gpui_form::schema::registry::RustExpr::from_macro_tokens_unchecked(\"crate::types::AccountCode::into_string\"))))"),
+        compact.contains(&conversions),
         "FieldVariant should store source/form conversion expressions: {compact}"
     );
 }
